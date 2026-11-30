@@ -44,11 +44,15 @@ export const readingStatusLabels: Record<ReadingStatus, string> = {
   [ReadingStatus.DidNotFinish]: 'Bıraktım',
 };
 
-// Kitap eklerken secilebilen baslangic durumlari (Read ve DidNotFinish tarih/ayri akis ister, kapsam disi).
+// Kitap eklerken secilebilen durumlar (DidNotFinish bu akista yok).
 export type AddableStatus =
   | typeof ReadingStatus.NotStarted
   | typeof ReadingStatus.NextUp
-  | typeof ReadingStatus.Reading;
+  | typeof ReadingStatus.Reading
+  | typeof ReadingStatus.Read;
+
+// Backend'in tarih bicimi (CompletionDateDto). Takvim gunu: saat dilimi yoktur, UTC'ye cevrilmez.
+export type DateParts = { year: number; month: number; day: number };
 
 // --- Ortak katalogdaki kitap (backend: DTOs/Books) ---
 
@@ -81,9 +85,36 @@ export type AddToLibraryRequest = {
   bookId: number;
 };
 
-// Yalnizca durum alani; Read icin gereken tarih alanlari bu surumde kullanilmaz.
+// PUT /api/Library/{id}/status. Okudum (Read) icin bitis tarihi ZORUNLU: finishedDate veya
+// finishedDateUnknown: true (ikisi birden olmaz). Diger durumlarda tarih gonderilirse backend 400 doner.
 export type UpdateStatusRequest = {
   status: ReadingStatus;
+  finishedDate?: DateParts;
+  finishedDateUnknown?: boolean;
+};
+
+// PUT /api/Library/{id}/started-date. Yalnizca Okuyorum / Okudum / Biraktim durumunda gecerlidir; tam tarih sart.
+export type UpdateStartedDateRequest = {
+  startedDate: DateParts;
+};
+
+// --- Cevrimici kitap arama (backend: GET /api/Books/search-online) ---
+
+export type BookSearchResult = {
+  isbn: string; // her zaman gecerli ISBN-13
+  title: string;
+  author: string;
+  coverImageUrl: string | null;
+  publishedYear: number | null;
+  pageCount: number | null;
+  genre: string | null;
+  inCatalog: boolean; // true: kitap zaten ortak katalogda, bookId dolu
+  bookId: number | null;
+};
+
+export type BookSearchResponse = {
+  items: BookSearchResult[];
+  externalUnavailable: boolean; // true: Google Books/Open Library yanit vermedi, sonuclar yalnizca katalogdan
 };
 
 // --- Sayfalama (backend: DTOs/Books/PagedResponse.cs) ---

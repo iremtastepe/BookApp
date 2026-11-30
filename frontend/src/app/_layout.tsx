@@ -36,6 +36,8 @@ function RootNavigator() {
       <Stack.Protected guard={!!user}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add-book" />
+        <Stack.Screen name="scan-isbn" />
+        <Stack.Screen name="book-details" />
       </Stack.Protected>
     </Stack>
   );

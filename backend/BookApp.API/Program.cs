@@ -106,6 +106,18 @@ builder.Services.AddRateLimiter(options =>
                 AutoReplenishment = true
             }));
 
+    // Baslik/yazar ile kitap arama (dis servisleri cagirir): kullanici basina dakikada 30 istek.
+    options.AddPolicy("BookSearch", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: GetRateLimitUserKey(context),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
     // ISBN aramasi: kullanici basina dakikada 20 istek.
     options.AddPolicy("IsbnSearch", context =>
         RateLimitPartition.GetFixedWindowLimiter(
@@ -149,6 +161,7 @@ builder.Services.AddControllers()
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IBookRepository, BookRepository>();
 builder.Services.AddScoped<IBookService, BookService>();
+builder.Services.AddScoped<IBookSearchService, BookSearchService>();
 builder.Services.AddScoped<IUserBookRepository, UserBookRepository>();
 builder.Services.AddScoped<IUserBookService, UserBookService>();
 builder.Services.AddScoped<IReadingGoalRepository, ReadingGoalRepository>();

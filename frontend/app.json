@@ -40,7 +40,8 @@
           "cameraPermission": "Lunera, kitabın ISBN barkodunu taramak için kameranı kullanır.",
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,

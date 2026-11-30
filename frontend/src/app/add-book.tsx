@@ -1,56 +1,51 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError } from '../api/ApiError';
-import { addBookToLibrary, PartialAddError, searchByIsbn, updateStatus } from '../api/books';
-import { AddableStatus, BookResponse, ReadingStatus, readingStatusLabels, UserBookDto } from '../api/types';
+import { resolveBookId, searchOnline } from '../api/books';
+import { BookSearchResult } from '../api/types';
 import { AppButton } from '../components/AppButton';
 import { AppInput } from '../components/AppInput';
 import { BackButton } from '../components/BackButton';
-import { BookInfoCard } from '../components/BookInfoCard';
-import { IsbnScanner } from '../components/IsbnScanner';
-import { StatusChips } from '../components/StatusChips';
+import { BookResultCard } from '../components/BookResultCard';
+import { useIsbnLookup } from '../hooks/useIsbnLookup';
 import { colors, fonts } from '../theme/colors';
-import { cleanIsbn, validateIsbn } from '../utils/isbn';
+import { looksLikeIsbn } from '../utils/isbn';
 
-// Başarı mesajının ekranda kalma süresi (ms), sonra Ana Sayfa'ya dönülür.
-const SUCCESS_DISPLAY_MS = 1400;
+// Arama metni için en az karakter sayısı (backend de en az 2 ister).
+const MIN_QUERY_LENGTH = 2;
 
-function errorText(e: unknown): string {
+type Phase = 'idle' | 'loading' | 'done' | 'error';
+
+function messageOf(e: unknown): string {
   return e instanceof ApiError ? e.message : 'Beklenmeyen bir hata oluştu.';
 }
 
+// Kitap Ekle: kitap adı, yazar veya ISBN ile TEK arama alanı. Sonuçlar kart listesi olarak gelir; bir kitap
+// seçilince ortak kitap detay ekranına (book-details) geçilir. (Kamera / barkod taraması burada yoktur;
+// o akış Ana Sayfa'daki "ISBN Tara" girişinde, ayrı bir ekrandadır.)
+//
+// Arama metni ISBN gibi görünüyorsa (10 veya 13 hane) doğrudan ISBN yoluyla kitaba gidilir; aksi halde
+// GET /api/Books/search-online ile başlık/yazar araması yapılır ve sonuçlar listelenir.
 export default function AddBookScreen() {
-  // Ana Sayfa'daki "ISBN Tara" kısayolu ekranı doğrudan tarama modunda açar (?scan=1).
-  const { scan } = useLocalSearchParams<{ scan?: string }>();
-  const [scanning, setScanning] = useState(scan === '1');
+  const [query, setQuery] = useState('');
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [results, setResults] = useState<BookSearchResult[]>([]);
+  const [searchedFor, setSearchedFor] = useState('');
+  const [externalUnavailable, setExternalUnavailable] = useState(false);
+  const [message, setMessage] = useState('');
 
-  // 1. adım: ISBN ile arama
-  const [isbn, setIsbn] = useState('');
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState('');
+  // Sonuçtan bir kitap seçilince: o kitabın ISBN'i (kataloğa alınırken gösterge) ve olası hata.
+  const [opening, setOpening] = useState<string | null>(null);
+  const [openError, setOpenError] = useState('');
 
-  // 2. adım: bulunan kitabı doğrula, durumu seç, kitaplığa ekle
-  const [book, setBook] = useState<BookResponse | null>(null);
-  const [status, setStatus] = useState<AddableStatus>(ReadingStatus.NotStarted);
-  const [adding, setAdding] = useState(false);
-  const [addError, setAddError] = useState('');
+  const isbnLookup = useIsbnLookup();
+  const latestSearch = useRef(0); // üst üste aramalarda yalnızca sonuncunun sonucu kullanılır
 
-  // Kitap kitaplığa eklendi ama istenen durum ayarlanamadıysa (iki çağrılı akışın ikinci adımı) doludur.
-  // Bu durumda tekrar denemede kitap yeniden EKLENMEZ, yalnızca durum güncellenir.
-  const [addedBook, setAddedBook] = useState<UserBookDto | null>(null);
-
-  // Ekleme (veya durum güncelleme) başarılı olunca kısa bir süre gösterilen mesaj; sonra Ana Sayfa'ya dönülür.
-  const [successMessage, setSuccessMessage] = useState('');
-
-  useEffect(() => {
-    if (successMessage === '') return;
-    const timer = setTimeout(handleGoBack, SUCCESS_DISPLAY_MS);
-    return () => clearTimeout(timer);
-  }, [successMessage]);
+  const busy = phase === 'loading' || isbnLookup.searching || opening !== null;
 
   function handleGoBack() {
     if (router.canGoBack()) {
@@ -60,89 +55,70 @@ export default function AddBookScreen() {
     }
   }
 
-  function handleChangeIsbn(text: string) {
-    setIsbn(text);
-    setSearchError('');
+  function handleChange(text: string) {
+    setQuery(text);
+    setMessage('');
+    setOpenError('');
+    isbnLookup.setError('');
   }
 
-  // Elle yazılan veya kamerayla okunan ISBN ile arama (ikisi de aynı yolu kullanır).
-  async function runSearch(value: string) {
-    // Boş veya geçersiz ISBN için sunucuya gitmeden mesaj göster (istek hakkı harcanmaz).
-    const problem = validateIsbn(value);
-    if (problem !== null) {
-      setSearchError(problem);
+  async function handleSearch() {
+    Keyboard.dismiss();
+    setMessage('');
+    setOpenError('');
+    isbnLookup.setError('');
+
+    const text = query.trim();
+    if (text.length < MIN_QUERY_LENGTH) {
+      setMessage(text === '' ? 'Kitap adı, yazar veya ISBN yaz.' : `En az ${MIN_QUERY_LENGTH} karakter yaz.`);
       return;
     }
 
-    setSearchError('');
-    setSearching(true);
+    // ISBN gibi görünüyorsa doğrudan kitaba git (geçersizse kontrol hanesi mesajı gösterilir).
+    if (looksLikeIsbn(text)) {
+      setPhase('idle');
+      setResults([]);
+      void isbnLookup.lookup(text);
+      return;
+    }
+
+    const requestId = ++latestSearch.current;
+    setPhase('loading');
+    setResults([]);
     try {
-      setBook(await searchByIsbn(cleanIsbn(value)));
-      setStatus(ReadingStatus.NotStarted);
-      setAddError('');
+      const response = await searchOnline(text);
+      if (requestId !== latestSearch.current) return;
+      setResults(response.items);
+      setExternalUnavailable(response.externalUnavailable);
+      setSearchedFor(text);
+      setPhase('done');
     } catch (e) {
-      setSearchError(errorText(e));
-    } finally {
-      setSearching(false);
+      if (requestId !== latestSearch.current) return;
+      setMessage(messageOf(e));
+      setPhase('error');
     }
   }
 
-  function handleSearch() {
-    void runSearch(isbn);
-  }
+  async function handleOpen(book: BookSearchResult) {
+    if (busy) return;
 
-  // Barkod okundu: ISBN alana yazılır ve arama otomatik başlar. Sonuç doğrulama kartında gösterilir;
-  // kullanıcı "ISBN'yi değiştir" ile alana dönüp ISBN'yi düzeltebilir.
-  function handleScanned(code: string) {
-    setIsbn(code);
-    setScanning(false);
-    void runSearch(code);
-  }
-
-  // "ISBN'yi değiştir": aramaya geri dön, yazılan ISBN alanda kalır.
-  function handleChangeBook() {
-    setBook(null);
-    setAddError('');
-  }
-
-  async function handleAdd() {
-    if (book === null) return;
-
-    setAddError('');
-    setAdding(true);
+    Keyboard.dismiss();
+    setOpenError('');
+    setOpening(book.isbn);
     try {
-      await addBookToLibrary(book.id, status);
-      setSuccessMessage('Kitap kitaplığına eklendi'); // sonra Ana Sayfa'ya dönülür (liste kendiliğinden yenilenir)
+      // Kitap katalogda değilse ISBN ile kataloğa alınır (yalnızca kullanıcı seçtiğinde kayıt oluşur).
+      const bookId = await resolveBookId(book);
+      router.push({ pathname: '/book-details', params: { bookId: String(bookId) } });
     } catch (e) {
-      if (e instanceof PartialAddError) {
-        setAddedBook(e.userBook);
-        setAddError(e.cause.message);
-      } else {
-        setAddError(errorText(e)); // örn. 409: kitap zaten kitaplıkta
-      }
+      setOpenError(messageOf(e));
     } finally {
-      setAdding(false);
+      setOpening(null);
     }
   }
 
-  async function handleRetryStatus() {
-    if (addedBook === null) return;
-
-    setAddError('');
-    setAdding(true);
-    try {
-      await updateStatus(addedBook.id, status);
-      setSuccessMessage('Okuma durumu güncellendi');
-    } catch (e) {
-      setAddError(errorText(e));
-    } finally {
-      setAdding(false);
-    }
-  }
-
-  if (scanning) {
-    return <IsbnScanner onScanned={handleScanned} onClose={() => setScanning(false)} />;
-  }
+  // Buton üstündeki kısa uyarı. Arama hatasında mesaj zaten aşağıdaki "Arama yapılamadı" kutusunda yazdığı için
+  // burada tekrarlanmaz.
+  const inlineError = (phase === 'error' ? '' : message) || isbnLookup.error;
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -150,164 +126,132 @@ export default function AddBookScreen() {
         <BackButton onPress={handleGoBack} />
       </View>
 
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}>
-          <Text style={styles.title}>Kitap Ekle</Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+        showsVerticalScrollIndicator={false}>
+        <Text style={styles.title}>Kitap Ekle</Text>
+        <Text style={styles.subtitle}>Kitap adı, yazar veya ISBN ile ara.</Text>
 
-          {successMessage !== '' && book !== null ? (
-            <View style={styles.success}>
-              <SymbolView
-                name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
-                size={64}
-                tintColor={colors.secondary}
+        <View style={styles.form}>
+          <AppInput
+            icon={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+            placeholder="Kitap adı, yazar veya ISBN"
+            value={query}
+            onChangeText={handleChange}
+            onSubmitEditing={() => void handleSearch()}
+            returnKeyType="search"
+            autoCorrect={false}
+          />
+
+          {inlineError !== '' && <Text style={styles.error}>{inlineError}</Text>}
+
+          <AppButton title="Ara" onPress={() => void handleSearch()} loading={phase === 'loading' || isbnLookup.searching} />
+        </View>
+
+        {/* ---- Sonuçlar ---- */}
+
+        {phase === 'idle' && inlineError === '' && !isbnLookup.searching && (
+          <View style={styles.hint}>
+            <SymbolView
+              name={{ ios: 'books.vertical', android: 'library_books', web: 'library_books' }}
+              size={36}
+              tintColor={colors.muted}
+            />
+            <Text style={styles.hintTitle}>Hangi kitabı ekliyorsun?</Text>
+            <Text style={styles.hintText}>
+              Kitabın adını, yazarını veya ISBN numarasını yaz. Sonuçlardan kitabı seçip kitaplığına ekleyebilirsin.
+            </Text>
+          </View>
+        )}
+
+        {phase === 'loading' && (
+          <View style={styles.statusBox}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={styles.statusText}>Kitaplar aranıyor…</Text>
+          </View>
+        )}
+
+        {phase === 'error' && (
+          <View style={styles.statusBox}>
+            <Text style={styles.statusTitle}>Arama yapılamadı</Text>
+            <Text style={styles.statusText}>{message}</Text>
+            <Text style={styles.link} onPress={() => void handleSearch()} accessibilityRole="button">
+              Tekrar dene
+            </Text>
+          </View>
+        )}
+
+        {phase === 'done' && results.length === 0 && (
+          <View style={styles.statusBox}>
+            <Text style={styles.statusTitle}>Sonuç bulunamadı</Text>
+            <Text style={styles.statusText}>
+              &quot;{searchedFor}&quot; için kitap bulunamadı. Yazımı kontrol edebilir veya ISBN ile aramayı deneyebilirsin.
+            </Text>
+          </View>
+        )}
+
+        {phase === 'done' && results.length > 0 && (
+          <View style={styles.results}>
+            <Text style={styles.resultCount}>{results.length} sonuç</Text>
+
+            {externalUnavailable && (
+              <Text style={styles.note}>
+                Çevrimiçi kitap araması şu an kullanılamıyor; yalnızca uygulamadaki kitaplar gösteriliyor.
+              </Text>
+            )}
+
+            {results.map((book) => (
+              <BookResultCard
+                key={book.isbn}
+                book={book}
+                loading={opening === book.isbn}
+                disabled={busy}
+                onPress={() => void handleOpen(book)}
               />
-              <Text style={styles.successTitle}>{successMessage}</Text>
-              <Text style={styles.successText}>
-                {book.title} · {readingStatusLabels[status]}
-              </Text>
-            </View>
-          ) : book === null ? (
-            <>
-              <Text style={styles.subtitle}>Kitabın ISBN numarasını yazarak bul.</Text>
+            ))}
 
-              <View style={styles.form}>
-                <AppInput
-                  icon={{ ios: 'barcode', android: 'qr_code', web: 'qr_code' }}
-                  placeholder="ISBN (10 veya 13 hane)"
-                  value={isbn}
-                  onChangeText={handleChangeIsbn}
-                  onSubmitEditing={handleSearch}
-                  returnKeyType="search"
-                />
-
-                {searchError !== '' && <Text style={styles.error}>{searchError}</Text>}
-
-                <AppButton title="Ara" onPress={handleSearch} loading={searching} />
-
-                <View style={styles.divider}>
-                  <View style={styles.dividerLine} />
-                  <Text style={styles.dividerText}>veya</Text>
-                  <View style={styles.dividerLine} />
-                </View>
-
-                <Pressable
-                  onPress={() => setScanning(true)}
-                  disabled={searching}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.scanButton, (pressed || searching) && styles.pressed]}>
-                  <SymbolView
-                    name={{ ios: 'barcode.viewfinder', android: 'qr_code_scanner', web: 'qr_code_scanner' }}
-                    size={24}
-                    tintColor={colors.primary}
-                  />
-                  <Text style={styles.scanButtonText}>Barkodu Tara</Text>
-                </Pressable>
-              </View>
-            </>
-          ) : (
-            <>
-              <Text style={styles.subtitle}>
-                {addedBook === null ? 'Bu kitap mı? Bilgileri kontrol et.' : 'Okuma durumunu tekrar deneyebilirsin.'}
-              </Text>
-
-              <View style={styles.form}>
-                <BookInfoCard book={book} />
-
-                <View style={styles.statusBlock}>
-                  <Text style={styles.label}>Okuma durumu</Text>
-                  <StatusChips value={status} onChange={setStatus} disabled={adding} />
-                </View>
-
-                {addedBook !== null && (
-                  <View style={styles.notice}>
-                    <Text style={styles.noticeTitle}>
-                      Kitap kitaplığınıza eklendi ancak okuma durumu güncellenemedi.
-                    </Text>
-                    <Text style={styles.noticeText}>
-                      Kitap şu an &quot;{readingStatusLabels[addedBook.status]}&quot; durumunda. Seçtiğin durum (
-                      {readingStatusLabels[status]}) kaydedilemedi. Tekrar deneyebilirsin; kitap yeniden eklenmez.
-                    </Text>
-                  </View>
-                )}
-
-                {addError !== '' && <Text style={styles.error}>{addError}</Text>}
-
-                {addedBook === null ? (
-                  <>
-                    <AppButton title="Kitaplığıma Ekle" onPress={handleAdd} loading={adding} />
-                    {!adding && (
-                      <Text style={styles.link} onPress={handleChangeBook}>
-                        ISBN&apos;yi değiştir
-                      </Text>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <AppButton title="Durumu Tekrar Dene" onPress={handleRetryStatus} loading={adding} />
-                    {!adding && (
-                      <Text style={styles.link} onPress={handleGoBack}>
-                        Şimdilik böyle bırak
-                      </Text>
-                    )}
-                  </>
-                )}
-              </View>
-            </>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+            {openError !== '' && <Text style={styles.error}>{openError}</Text>}
+          </View>
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  flex: { flex: 1 },
   navigation: { paddingHorizontal: 24, paddingTop: 4 },
-  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24 },
+  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 24, paddingBottom: 32 },
   title: { fontFamily: fonts.serif, fontSize: 32, color: colors.primary, textAlign: 'center' },
-  subtitle: { fontSize: 15, color: colors.text, textAlign: 'center', marginTop: 8 },
+  subtitle: { fontFamily: fonts.sans, fontSize: 15, color: colors.text, textAlign: 'center', marginTop: 8 },
   form: { gap: 14, marginTop: 28 },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
-  dividerText: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted },
-  scanButton: {
-    height: 56,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  scanButtonText: { fontFamily: fonts.serif, fontSize: 20, color: colors.primary },
-  pressed: { opacity: 0.8 },
-  statusBlock: { gap: 8 },
-  label: { fontFamily: fonts.bold, fontSize: 13, color: colors.text },
-  error: { color: '#A75A5A', fontSize: 14, textAlign: 'center' },
-  notice: {
-    backgroundColor: colors.tint,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#A75A5A',
-    padding: 12,
-    gap: 4,
-  },
-  noticeTitle: { fontFamily: fonts.bold, fontSize: 14, color: '#A75A5A' },
-  success: { alignItems: 'center', gap: 10, marginTop: 56 },
-  successTitle: { fontFamily: fonts.serif, fontSize: 24, color: colors.secondary, textAlign: 'center' },
-  successText: { fontFamily: fonts.sans, fontSize: 15, color: colors.muted, textAlign: 'center' },
-  noticeText: { fontFamily: fonts.sans, fontSize: 13, color: colors.text, lineHeight: 19 },
+  error: { fontFamily: fonts.sans, color: '#A75A5A', fontSize: 14, textAlign: 'center' },
+  hint: { alignItems: 'center', gap: 8, marginTop: 40, paddingHorizontal: 12 },
+  hintTitle: { fontFamily: fonts.serif, fontSize: 20, color: colors.primary, textAlign: 'center' },
+  hintText: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.muted, textAlign: 'center' },
+  statusBox: { alignItems: 'center', gap: 8, marginTop: 40, paddingHorizontal: 12 },
+  statusTitle: { fontFamily: fonts.serif, fontSize: 20, color: colors.primary, textAlign: 'center' },
+  statusText: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.muted, textAlign: 'center' },
   link: {
     color: colors.primary,
     fontWeight: '600',
     textDecorationLine: 'underline',
     textAlign: 'center',
     fontSize: 15,
+    marginTop: 4,
+  },
+  results: { marginTop: 24, gap: 12 },
+  resultCount: { fontFamily: fonts.bold, fontSize: 13, color: colors.muted },
+  note: {
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.muted,
+    backgroundColor: colors.tint,
+    borderRadius: 12,
+    padding: 12,
   },
 });

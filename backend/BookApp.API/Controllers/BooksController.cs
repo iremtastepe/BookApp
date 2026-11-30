@@ -47,6 +47,37 @@ public class BooksController : ControllerBase
         return book is null ? NotFound() : Ok(book);
     }
 
+    // Baslik/yazar ile arama: once kendi katalogumuz, sonra Google Books ve Open Library.
+    // Hicbir kayit olusturmaz; ISBN'siz sonuclar listelenmez. Kullanici basina dakikada 30 istek.
+    // GET /api/Books/search-online?query=sabahattin ali
+    [HttpGet("search-online")]
+    [EnableRateLimiting("BookSearch")]
+    public async Task<ActionResult<BookSearchResponse>> SearchOnline(
+        [FromQuery] string? query,
+        [FromServices] IBookSearchService searchService,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await searchService.SearchAsync(query, cancellationToken);
+            return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (ExternalServiceUnavailableException)
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new
+                {
+                    message = "Kitap servisleri şu an yanıt vermiyor, " +
+                              "lütfen biraz sonra tekrar deneyin."
+                });
+        }
+    }
+
     // 7.4-C.5: Kullanici basina dakikada 20 ISBN aramasi.
     [HttpGet("search-by-isbn")]
     [EnableRateLimiting("IsbnSearch")]

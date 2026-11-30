@@ -6,6 +6,7 @@
     "@expo-google-fonts/dm-serif-text": "^0.4.1",
     "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
     "@expo/ui": "~58.0.30",
+    "@react-native-community/datetimepicker": "9.2.1",
     "expo": "~58.1.0",
     "expo-camera": "~58.0.14",
     "expo-constants": "~58.0.16",

@@ -50,3 +50,14 @@ appsettings.*.local.json
 .env
 .env.*
 !.env.example
+
+# Ek guvenlik: ortama ozel yapilandirma, sertifika/anahtar ve kisisel IDE/arac ayarlari
+appsettings.Production.json
+appsettings.Staging.json
+secrets.json
+*.pfx
+*.pem
+*.key
+*.p12
+.idea/
+.claude/settings.local.json

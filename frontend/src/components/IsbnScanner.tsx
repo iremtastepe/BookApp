@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../theme/colors';
 import { parseIsbnBarcode } from '../utils/isbn';
 import { AppButton } from './AppButton';
+import { BackButton } from './BackButton';
 
 // Geçerli barkod okunamazsa bu süreden sonra ipucu gösterilir.
 const HINT_AFTER_MS = 15000;
@@ -16,8 +17,10 @@ const NOT_ISBN_MS = 2500;
 type Props = {
   // Geçerli bir ISBN-13 barkodu okunduğunda bir kez çağrılır.
   onScanned: (isbn: string) => void;
-  // İptal veya "ISBN'yi elle gir": tarayıcıyı kapatır.
+  // X düğmesi: tarama ekranından çıkar.
   onClose: () => void;
+  // "ISBN'yi elle gir": elle ISBN girişine geçer. Verilmezse onClose çağrılır.
+  onManual?: () => void;
 };
 
 function RoundButton({ icon, label, onPress }: { icon: SymbolViewProps['name']; label: string; onPress: () => void }) {
@@ -29,7 +32,8 @@ function RoundButton({ icon, label, onPress }: { icon: SymbolViewProps['name']; 
 }
 
 // Kamerayla kitabın arkasındaki ISBN barkodunu tarar. Kamera yalnızca bu bileşen açıkken çalışır.
-export function IsbnScanner({ onScanned, onClose }: Props) {
+export function IsbnScanner({ onScanned, onClose, onManual }: Props) {
+  const handleManual = onManual ?? onClose;
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
   const [showHint, setShowHint] = useState(false);
@@ -84,6 +88,9 @@ export function IsbnScanner({ onScanned, onClose }: Props) {
   if (!permission.granted) {
     return (
       <SafeAreaView style={styles.permissionScreen}>
+        <View style={styles.permissionNav}>
+          <BackButton onPress={onClose} />
+        </View>
         <View style={styles.permissionContent}>
           <SymbolView
             name={{ ios: 'camera', android: 'photo_camera', web: 'photo_camera' }}
@@ -103,7 +110,7 @@ export function IsbnScanner({ onScanned, onClose }: Props) {
             ) : (
               <AppButton title="Ayarları Aç" onPress={() => void handleOpenSettings()} />
             )}
-            <Text style={styles.link} onPress={onClose}>
+            <Text style={styles.link} onPress={handleManual}>
               ISBN&apos;yi elle gir
             </Text>
           </View>
@@ -151,7 +158,7 @@ export function IsbnScanner({ onScanned, onClose }: Props) {
               <Text style={styles.pillSubText}>Okunmuyor mu? Işığı artır veya fener kullan.</Text>
             )}
           </View>
-          <Text style={styles.manual} onPress={onClose}>
+          <Text style={styles.manual} onPress={handleManual}>
             ISBN&apos;yi elle gir
           </Text>
         </View>
@@ -195,6 +202,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   permissionScreen: { flex: 1, backgroundColor: colors.background },
+  permissionNav: { paddingHorizontal: 20, paddingTop: 4 },
   permissionContent: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 },
   permissionTitle: { fontFamily: fonts.serif, fontSize: 26, color: colors.primary, textAlign: 'center' },
   permissionText: { fontFamily: fonts.sans, fontSize: 15, color: colors.text, textAlign: 'center', lineHeight: 22 },

@@ -1,16 +1,18 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 import { colors, fonts } from '../theme/colors';
 
-type Props = { title: string; onPress: () => void; loading?: boolean };
+type Props = { title: string; onPress: () => void; loading?: boolean; disabled?: boolean };
 
-export function AppButton({ title, onPress, loading = false }: Props) {
+export function AppButton({ title, onPress, loading = false, disabled = false }: Props) {
+  const inactive = loading || disabled;
+
   return (
     <Pressable
       onPress={onPress}
-      disabled={loading}
+      disabled={inactive}
       accessibilityRole="button"
-      accessibilityState={{ busy: loading, disabled: loading }}
-      style={({ pressed }) => [styles.button, (pressed || loading) && styles.pressed]}>
+      accessibilityState={{ busy: loading, disabled: inactive }}
+      style={({ pressed }) => [styles.button, (pressed || loading) && styles.pressed, disabled && !loading && styles.disabled]}>
       {loading ? (
         <ActivityIndicator color={colors.surface} />
       ) : (
@@ -29,5 +31,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: { opacity: 0.8 },
+  disabled: { opacity: 0.45 },
   text: { color: colors.surface, fontSize: 20, fontFamily: fonts.serif },
 });

@@ -9,6 +9,14 @@ export function cleanIsbn(input: string): string {
   return input.replace(/[-\s]/g, '').toUpperCase();
 }
 
+// Arama kutusuna yazılan metin bir ISBN denemesi mi (10 hane, sonuncusu X olabilir, veya 13 hane)?
+// Tire ve boşluklar yok sayılır. "1984" gibi kısa sayılar kitap adı olabileceğinden ISBN sayılmaz.
+// true ise arama ISBN yoluyla yapılır (geçersizse kontrol hanesi mesajı gösterilir), değilse başlık/yazar araması.
+export function looksLikeIsbn(input: string): boolean {
+  const isbn = cleanIsbn(input);
+  return /^\d{9}[\dX]$/.test(isbn) || /^\d{13}$/.test(isbn);
+}
+
 function isValidIsbn10(isbn: string): boolean {
   let sum = 0;
   for (let i = 0; i < 10; i++) {

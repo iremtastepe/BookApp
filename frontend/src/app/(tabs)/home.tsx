@@ -83,15 +83,13 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
   );
 }
 
-type ActionRoute = { pathname: '/add-book'; params?: { scan: string } };
-
-const actions: { label: string; icon: Icon; color: string; route?: '/add-book' | ActionRoute }[] = [
+const actions: { label: string; icon: Icon; color: string; route?: '/add-book' | '/scan-isbn' }[] = [
   { label: 'Kitap Ekle', icon: { ios: 'plus', android: 'add', web: 'add' }, color: colors.secondary, route: '/add-book' },
   {
     label: 'ISBN Tara',
     icon: { ios: 'barcode.viewfinder', android: 'qr_code_scanner', web: 'qr_code_scanner' },
     color: colors.primary,
-    route: { pathname: '/add-book', params: { scan: '1' } }, // Kitap Ekle ekranını doğrudan tarama modunda açar
+    route: '/scan-isbn', // Kitap Ekle'den ayrı: yalnızca kamera / barkod tarama akışı
   },
   { label: 'Arşiv', icon: { ios: 'archivebox', android: 'archive', web: 'archive' }, color: colors.primary },
   { label: 'İstatistikler', icon: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' }, color: colors.secondary },
