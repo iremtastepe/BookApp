@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { SymbolView, SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
 import {
@@ -82,9 +83,16 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
   );
 }
 
-const actions: { label: string; icon: Icon; color: string }[] = [
-  { label: 'Kitap Ekle', icon: { ios: 'plus', android: 'add', web: 'add' }, color: colors.secondary },
-  { label: 'ISBN Tara', icon: { ios: 'barcode.viewfinder', android: 'qr_code_scanner', web: 'qr_code_scanner' }, color: colors.primary },
+type ActionRoute = { pathname: '/add-book'; params?: { scan: string } };
+
+const actions: { label: string; icon: Icon; color: string; route?: '/add-book' | ActionRoute }[] = [
+  { label: 'Kitap Ekle', icon: { ios: 'plus', android: 'add', web: 'add' }, color: colors.secondary, route: '/add-book' },
+  {
+    label: 'ISBN Tara',
+    icon: { ios: 'barcode.viewfinder', android: 'qr_code_scanner', web: 'qr_code_scanner' },
+    color: colors.primary,
+    route: { pathname: '/add-book', params: { scan: '1' } }, // Kitap Ekle ekranını doğrudan tarama modunda açar
+  },
   { label: 'Arşiv', icon: { ios: 'archivebox', android: 'archive', web: 'archive' }, color: colors.primary },
   { label: 'İstatistikler', icon: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' }, color: colors.secondary },
 ];
@@ -244,7 +252,7 @@ export default function HomeScreen() {
 
         <View style={styles.row}>
           {actions.map((a) => (
-            <Pressable key={a.label} style={[styles.tintCard, styles.tile]} onPress={() => soon(a.label)}>
+            <Pressable key={a.label} style={[styles.tintCard, styles.tile]} onPress={() => (a.route ? router.push(a.route) : soon(a.label))}>
               <SymbolView name={a.icon} size={28} tintColor={a.color} />
               <Text style={styles.small} numberOfLines={1} adjustsFontSizeToFit>{a.label}</Text>
             </Pressable>

@@ -44,6 +44,48 @@ export const readingStatusLabels: Record<ReadingStatus, string> = {
   [ReadingStatus.DidNotFinish]: 'Bıraktım',
 };
 
+// Kitap eklerken secilebilen baslangic durumlari (Read ve DidNotFinish tarih/ayri akis ister, kapsam disi).
+export type AddableStatus =
+  | typeof ReadingStatus.NotStarted
+  | typeof ReadingStatus.NextUp
+  | typeof ReadingStatus.Reading;
+
+// --- Ortak katalogdaki kitap (backend: DTOs/Books) ---
+
+export type BookResponse = {
+  id: number;
+  title: string;
+  author: string;
+  isbn: string | null; // backend her zaman ISBN-13 olarak saklar
+  coverImageUrl: string | null;
+  description: string | null;
+  pageCount: number | null;
+  publishedYear: number | null;
+  genre: string | null;
+};
+
+// Manuel ekleme. Kapak adresi ve aciklama bu surumde gonderilmez.
+// Bos birakilan alanlar hic gonderilmez (undefined); backend bunlari null sayar.
+export type CreateBookRequest = {
+  title: string;
+  author: string;
+  isbn?: string;
+  pageCount?: number; // 1-10000
+  publishedYear?: number; // 1-2100
+  genre?: string;
+};
+
+// --- Kitaplik istekleri (backend: DTOs/Library) ---
+
+export type AddToLibraryRequest = {
+  bookId: number;
+};
+
+// Yalnizca durum alani; Read icin gereken tarih alanlari bu surumde kullanilmaz.
+export type UpdateStatusRequest = {
+  status: ReadingStatus;
+};
+
 // --- Sayfalama (backend: DTOs/Books/PagedResponse.cs) ---
 
 export type PagedResponse<T> = {
