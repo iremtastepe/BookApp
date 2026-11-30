@@ -1,6 +1,7 @@
 import { SymbolView, SymbolViewProps } from 'expo-symbols';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../../auth/AuthContext';
 import { ProgressBar } from '../../components/ProgressBar';
 import { colors, fonts } from '../../theme/colors';
 
@@ -42,6 +43,8 @@ function SectionHeader({ icon, title, action }: { icon: Icon; title: string; act
 }
 
 export default function HomeScreen() {
+  const { user } = useAuth();
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -55,7 +58,7 @@ export default function HomeScreen() {
             <Text style={styles.brand}>Lunera</Text>
           </View>
           <View style={[styles.side, styles.avatar]}>
-            <Text style={styles.avatarText}>A</Text>
+            <Text style={styles.avatarText}>{(user?.username ?? '?').charAt(0).toUpperCase()}</Text>
           </View>
         </View>
 
@@ -66,7 +69,7 @@ export default function HomeScreen() {
         </View>
 
         <View>
-          <Text style={styles.welcome}>Hoş geldin, Ayşe!</Text>
+          <Text style={styles.welcome}>Hoş geldin, {user?.username}!</Text>
           <Text style={styles.subtitle}>Bugün de birkaç sayfa okumaya ne dersin?</Text>
         </View>
 

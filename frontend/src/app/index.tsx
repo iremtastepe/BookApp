@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -11,14 +12,36 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ApiError } from '../api/ApiError';
+import { useAuth } from '../auth/AuthContext';
 import { AppButton } from '../components/AppButton';
 import { AppInput } from '../components/AppInput';
 import { BrandHeader } from '../components/BrandHeader';
 import { colors, fonts } from '../theme/colors';
 
 export default function LoginScreen() {
+  const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  async function handleLogin() {
+    if (!email.trim() || !password) {
+      Alert.alert('Eksik bilgi', 'E-posta ve şifreni gir.');
+      return;
+    }
+
+    setError('');
+    setLoading(true);
+    try {
+      // Başarılı girişte oturum değişir ve ekran otomatik olarak Ana Sayfa'ya geçer.
+      await signIn({ email: email.trim(), password });
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Beklenmeyen bir hata oluştu.');
+      setLoading(false);
+    }
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -65,10 +88,9 @@ export default function LoginScreen() {
               onChangeText={setPassword}
             />
 
-          <AppButton
-  title="Giriş Yap"
-  onPress={() => router.replace('/home')}
-/>
+            {error !== '' && <Text style={styles.error}>{error}</Text>}
+
+            <AppButton title="Giriş Yap" onPress={handleLogin} loading={loading} />
           </View>
 
           <Text style={styles.footer}>
@@ -120,6 +142,12 @@ const styles = StyleSheet.create({
   form: {
     gap: 16,
     marginTop: 32,
+  },
+
+  error: {
+    color: '#A75A5A',
+    fontSize: 14,
+    textAlign: 'center',
   },
 
   footer: {

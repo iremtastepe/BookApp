@@ -1,23 +1,50 @@
 import { IBMPlexSans_400Regular, IBMPlexSans_400Regular_Italic, IBMPlexSans_600SemiBold } from '@expo-google-fonts/ibm-plex-sans';
 import { DMSerifText_400Regular } from '@expo-google-fonts/dm-serif-text';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
-export default function RootLayout() {
-  const [loaded, error] = useFonts({
+import { AuthProvider, useAuth } from '../auth/AuthContext';
+
+// Yazi tipleri ve kayitli oturum yuklenene kadar acilis ekrani kalsin.
+SplashScreen.preventAutoHideAsync();
+
+function RootNavigator() {
+  const { user, isLoading } = useAuth();
+
+  const [fontsLoaded, fontError] = useFonts({
     DMSerifText_400Regular,
     IBMPlexSans_400Regular,
     IBMPlexSans_400Regular_Italic,
     IBMPlexSans_600SemiBold,
   });
 
-  if (!loaded && !error) return null;
+  const ready = (fontsLoaded || !!fontError) && !isLoading;
 
+  if (!ready) return null;
+
+  SplashScreen.hide();
+
+  // Oturum yoksa yalnizca giris/kayit, varsa yalnizca sekmeler erisilebilir.
+  // Oturum durumu degisince expo-router kullaniciyi otomatik dogru ekrana yonlendirir.
   return (
-    <>
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={!user}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="register" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user}>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <AuthProvider>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }} />
-    </>
+      <RootNavigator />
+    </AuthProvider>
   );
 }

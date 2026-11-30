@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ApiError } from '../api/ApiError';
+import { useAuth } from '../auth/AuthContext';
 import { AppButton } from '../components/AppButton';
 import { AppInput } from '../components/AppInput';
 import { BrandHeader } from '../components/BrandHeader';
@@ -21,11 +23,14 @@ import { PasswordStrength } from '../components/PasswordStrength';
 import { colors, fonts } from '../theme/colors';
 
 export default function RegisterScreen() {
-  const [fullName, setFullName] = useState('');
+  const { signUp } = useAuth();
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [accepted, setAccepted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const passwordsMatch =
     password.length > 0 && password === confirmPassword;
@@ -38,9 +43,9 @@ export default function RegisterScreen() {
     }
   }
 
-  function handleRegister() {
+  async function handleRegister() {
     if (
-      !fullName.trim() ||
+      !username.trim() ||
       !email.trim() ||
       !password ||
       !confirmPassword
@@ -68,10 +73,36 @@ export default function RegisterScreen() {
       return;
     }
 
-    Alert.alert(
-      'Lunera',
-      'Form tamam. Henüz hesap oluşturulmuyor.'
-    );
+    // Backend (ASP.NET Identity) kuralları: en az 3 karakter; yalnızca
+    // İngilizce harf, rakam ve - . _ @ + karakterleri (Türkçe harf ve boşluk kabul edilmez).
+    const name = username.trim();
+    if (name.length < 3 || !/^[A-Za-z0-9\-._@+]+$/.test(name)) {
+      Alert.alert(
+        'Geçersiz kullanıcı adı',
+        'Kullanıcı adı en az 3 karakter olmalı; yalnızca İngilizce harf, rakam ve - . _ @ + karakterlerini içerebilir (boşluk ve Türkçe harf olmaz).'
+      );
+      return;
+    }
+
+    if (password.length < 6) {
+      Alert.alert('Şifre çok kısa', 'Şifre en az 6 karakter olmalı.');
+      return;
+    }
+
+    setError('');
+    setLoading(true);
+    try {
+      // Başarılı kayıtta oturum açılır ve ekran otomatik olarak Ana Sayfa'ya geçer.
+      await signUp({
+        username: name,
+        email: email.trim(),
+        password,
+        confirmPassword,
+      });
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Beklenmeyen bir hata oluştu.');
+      setLoading(false);
+    }
   }
 
   return (
@@ -112,8 +143,8 @@ export default function RegisterScreen() {
               }}
               placeholder="Kullanıcı Adı"
               autoCapitalize="none"
-              value={fullName}
-              onChangeText={setFullName}
+              value={username}
+              onChangeText={setUsername}
             />
 
             <AppInput
@@ -227,9 +258,12 @@ export default function RegisterScreen() {
 
             </Pressable>
 
+            {error !== '' && <Text style={styles.error}>{error}</Text>}
+
             <AppButton
               title="Kayıt Ol"
               onPress={handleRegister}
+              loading={loading}
             />
 
           </View>
@@ -331,6 +365,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: colors.text,
+  },
+
+  error: {
+    color: '#A75A5A',
+    fontSize: 14,
+    textAlign: 'center',
   },
 
   footer: {
