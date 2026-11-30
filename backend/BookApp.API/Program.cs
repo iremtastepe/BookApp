@@ -217,7 +217,12 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+// Gelistirmede telefon (Expo Go) duz HTTP ile baglanir; self-signed HTTPS
+// sertifikasi iOS'ta reddedilir. Bu yuzden yonlendirme yalnizca Development disinda.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseRouting();
 
