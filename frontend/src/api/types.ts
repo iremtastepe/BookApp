@@ -41,18 +41,23 @@ export const readingStatusLabels: Record<ReadingStatus, string> = {
   [ReadingStatus.Reading]: 'Okuyorum',
   [ReadingStatus.NextUp]: 'Sırada',
   [ReadingStatus.Read]: 'Okudum',
-  [ReadingStatus.DidNotFinish]: 'Bıraktım',
+  [ReadingStatus.DidNotFinish]: 'Yarım Bıraktım',
 };
 
-// Kitap eklerken secilebilen durumlar (DidNotFinish bu akista yok).
+// Kitap eklerken secilebilen durumlar.
 export type AddableStatus =
   | typeof ReadingStatus.NotStarted
   | typeof ReadingStatus.NextUp
   | typeof ReadingStatus.Reading
-  | typeof ReadingStatus.Read;
+  | typeof ReadingStatus.Read
+  | typeof ReadingStatus.DidNotFinish;
 
 // Backend'in tarih bicimi (CompletionDateDto). Takvim gunu: saat dilimi yoktur, UTC'ye cevrilmez.
 export type DateParts = { year: number; month: number; day: number };
+
+// Bitis tarihi kismi olabilir (backend CompletionDateDto): { year }, { year, month } veya { year, month, day }.
+// Bilinmeyen bilesenler HIC gonderilmez (null/0 ile doldurulmaz).
+export type PartialDateParts = { year: number; month?: number; day?: number };
 
 // --- Ortak katalogdaki kitap (backend: DTOs/Books) ---
 
@@ -89,13 +94,16 @@ export type AddToLibraryRequest = {
 // finishedDateUnknown: true (ikisi birden olmaz). Diger durumlarda tarih gonderilirse backend 400 doner.
 export type UpdateStatusRequest = {
   status: ReadingStatus;
-  finishedDate?: DateParts;
+  finishedDate?: PartialDateParts;
   finishedDateUnknown?: boolean;
 };
 
-// PUT /api/Library/{id}/started-date. Yalnizca Okuyorum / Okudum / Biraktim durumunda gecerlidir; tam tarih sart.
+// PUT /api/Library/{id}/started-date. Yalnizca Okuyorum / Okudum / Biraktim durumunda gecerlidir.
+// TAM OLARAK BIRI gonderilir: startedDate (yil | ay-yil | tam tarih; bilinmeyen bilesen eklenmez) VEYA
+// startedDateUnknown: true (baslangic tarihi tamamen temizlenir).
 export type UpdateStartedDateRequest = {
-  startedDate: DateParts;
+  startedDate?: PartialDateParts;
+  startedDateUnknown?: boolean;
 };
 
 // --- Cevrimici kitap arama (backend: GET /api/Books/search-online) ---
@@ -142,7 +150,10 @@ export type UserBookDto = {
   review: string | null;
   currentPage: number | null;
   progressPercentage: number | null;
-  startedAt: string | null;
+  startedAt: string | null; // eski alan: yalnizca TAM tarihte dolu
+  startedYear: number | null;
+  startedMonth: number | null;
+  startedDay: number | null;
   finishedYear: number | null;
   finishedMonth: number | null;
   finishedDay: number | null;
@@ -206,4 +217,12 @@ export type AnnualReadingGoalDto = {
   percentage: number | null; // hedef asildiginda 100'un ustune cikabilir
   remainingBooks: number | null;
   totalReadBooks: number;
+};
+
+// PUT /api/Library/{id}/review. Yalnizca Okudum / Yarim Biraktim durumunda gecerli; en az biri dolu olmali.
+// rating: 1-5, 0.5 adimli. review: en fazla 2000 karakter; bos metin yorumu siler.
+// NOT: Backend rating'i null'a ceviremez (null = "degistirme"), yani puan kaldirma desteklenmiyor.
+export type UpdateReviewRequest = {
+  rating?: number;
+  review?: string;
 };

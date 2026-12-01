@@ -1,6 +1,6 @@
 // Kitap arama, manuel kitap olusturma ve kitapliga ekleme cagrilari.
 
-import { isSameDate, LocalDate, todayUtc, validateAddDates } from '../utils/dates';
+import { AddDateKind, isSameDate, LocalDate, PartialDate, todayUtc, validateAddDates } from '../utils/dates';
 import { ApiError } from './ApiError';
 import { api } from './client';
 import {
@@ -11,6 +11,7 @@ import {
   BookSearchResult,
   CreateBookRequest,
   ReadingStatus,
+  UpdateReviewRequest,
   UpdateStartedDateRequest,
   UpdateStatusRequest,
   UserBookDto,
@@ -64,11 +65,20 @@ export const updateStatus = (
     ...extra,
   } satisfies UpdateStatusRequest);
 
-// Baslangic tarihini ayarlar (Okuyorum / Okudum / Biraktim). Tam tarih sart, gelecekte olamaz.
-export const updateStartedDate = (userBookId: number, startedDate: LocalDate) =>
-  api.put<UserBookDto>(`/api/Library/${userBookId}/started-date`, {
-    startedDate,
-  } satisfies UpdateStartedDateRequest);
+// Baslangic tarihini ayarlar (Okuyorum / Okudum / Biraktim). Bilinen hassasiyette (yil | ay-yil | tam tarih)
+// kismi tarih veya 'unknown' (baslangic tamamen temizlenir). Bilinmeyen ay/gun ASLA gonderilmez. Gelecekte olamaz.
+export const updateStartedDate = (userBookId: number, started: PartialDate | 'unknown') =>
+  api.put<UserBookDto>(
+    `/api/Library/${userBookId}/started-date`,
+    (started === 'unknown'
+      ? { startedDateUnknown: true }
+      : { startedDate: partialPayload(started) }) satisfies UpdateStartedDateRequest,
+  );
+
+// Puan ve/veya yorumu kaydeder (Okudum / Yarim Biraktim). Yorum bos metinse backend yorumu siler.
+// Puan kaldirma backend'de yok (rating null = degistirme). Hatalar: 400 dogrulama, 404, 409 arsivli.
+export const updateReviewAndRating = (userBookId: number, request: UpdateReviewRequest) =>
+  api.put<UserBookDto>(`/api/Library/${userBookId}/review`, request);
 
 // ---------------------------------------------------------------------------------------------
 // Tarihli ve kaldigi yerden devam edebilen ekleme
@@ -85,17 +95,25 @@ export const updateStartedDate = (userBookId: number, startedDate: LocalDate) =>
 // icindeki `progress` ile addBookWithDetails yeniden cagrilir: tamamlanan adimlar (ozellikle 'add') TEKRAR
 // YAPILMAZ, islem kaldigi adimdan devam eder; boylece ayni kitap iki kez eklenmeye calisilmaz.
 
-export type AddStep = 'add' | 'status' | 'startedDate';
+export type AddStep = 'add' | 'status' | 'startedDate' | 'review';
 
 // Kullanicinin kitap eklerken sectigi bilgiler.
 //   NotStarted, NextUp : yalnizca durum
-//   Reading            : startedDate (bos birakilirsa sunucu "simdi"yi atar)
-//   Read               : finishedDate VEYA finishedUnknown (biri zorunlu); startedDate istege bagli
+//   DidNotFinish       : startedDate (tam / ay-yil / yil) istege bagli (bitis tarihi / puan / yorum yok)
+//   Reading            : startedDate (tam / ay-yil / yil) VEYA startedUnknown. startedDate bos ve startedUnknown
+//                        false ise sunucu "simdi"yi atar. startedUnknown: durumdan SONRA ayri bir istekle
+//                        { startedDateUnknown: true } gonderilir ve baslangic tamamen temizlenir.
+//   Read               : finishedDate (tam / ay-yil / yil) VEYA finishedUnknown (biri zorunlu); startedDate istege
+//                        bagli (startedUnknown Read'de "baslangic girilmedi" ile ayni sey: ek istek yok);
+//                        rating / review istege bagli (yalnizca Read'de gonderilir)
 export type AddDetails = {
   status: AddableStatus;
-  startedDate?: LocalDate | null;
-  finishedDate?: LocalDate | null;
+  startedDate?: PartialDate | null;
+  startedUnknown?: boolean;
+  finishedDate?: PartialDate | null;
   finishedUnknown?: boolean;
+  rating?: number | null; // 1-5, 0.5 adimli
+  review?: string;
 };
 
 // Islemin nerede kaldigi. Ekran bunu state'te tutar ve PartialAddError.progress ile gunceller.
@@ -115,9 +133,14 @@ export const emptyAddProgress = (): AddProgress => ({
 });
 
 // Hangi adimda hata oldugunu kullaniciya anlatan metinler.
-const PARTIAL_MESSAGES: Record<Exclude<AddStep, 'add'>, string> = {
+const PARTIAL_MESSAGES: Record<Exclude<AddStep, 'add'> | 'startedDateReading', string> = {
   status: 'Kitap kitaplığınıza eklendi ancak okuma durumu güncellenemedi.',
   startedDate: 'Kitap kitaplığınıza eklendi ve okuma durumu kaydedildi ancak başlangıç tarihi kaydedilemedi.',
+  // Okuyorum'da sunucu durum isteğinde başlangıcı "şimdi" olarak atamıştır; seçilen tarih kaydedilemediyse
+  // kullanıcıya gerçek durum (bugün görünüyor) söylenir.
+  startedDateReading:
+    "Kitap 'Okuyorum' olarak eklendi ancak seçtiğiniz başlangıç tarihi kaydedilemedi; şu an başlangıç tarihi bugün görünüyor.",
+  review: 'Kitap kitaplığınıza eklendi ve okuma durumu kaydedildi ancak puan veya yorum kaydedilemedi.',
 };
 
 // Kitap kitapliga EKLENDI ama sonraki bir adim (durum veya baslangic tarihi) basarisiz oldu.
@@ -134,8 +157,9 @@ export class PartialAddError extends Error {
     cause: ApiError,
     failedStep: Exclude<AddStep, 'add'> = 'status',
     progress: AddProgress = { ...emptyAddProgress(), userBook, completed: ['add'] },
+    message?: string,
   ) {
-    super(PARTIAL_MESSAGES[failedStep]);
+    super(message ?? PARTIAL_MESSAGES[failedStep]);
     this.name = 'PartialAddError';
     this.userBook = userBook;
     this.cause = cause;
@@ -144,38 +168,87 @@ export class PartialAddError extends Error {
   }
 }
 
+// 'status' adiminin hangi secimle yapildigini ozetler (bitis tarihi). Baslangic tarihi ayri bir adimdir
+// ('startedDate'); durum kaydedildikten sonra da degistirilip yeniden denenebilir, bu yuzden anahtara girmez.
 function finishedKey(details: AddDetails): string {
   if (details.finishedUnknown === true) return 'unknown';
   const d = details.finishedDate;
-  return d ? `${d.year}-${d.month}-${d.day}` : 'none';
+  return d ? `${d.year}-${d.month ?? ''}-${d.day ?? ''}` : 'none';
 }
 
 // Secime gore yapilacak istek adimlari (sirali).
-export function planAddSteps(details: AddDetails, now: Date = new Date()): AddStep[] {
+// `currentStatus`: kitap zaten eklenmisse sunucudaki durumu (yeniden deneme). Kitap NotStarted degilse hedef
+// NotStarted olsa bile durum istegi gerekir; ayrica Okuyorum'a gecerken sunucu yalnizca NotStarted/NextUp
+// kaynaginda baslangici "simdi" yapar (yeniden denemede bu varsayim gecerli degildir).
+export function planAddSteps(
+  details: AddDetails,
+  now: Date = new Date(),
+  currentStatus: ReadingStatus | null = null,
+): AddStep[] {
   const steps: AddStep[] = ['add'];
+  const serverAssignsNow =
+    currentStatus === null || currentStatus === ReadingStatus.NotStarted || currentStatus === ReadingStatus.NextUp;
 
-  if (details.status !== ReadingStatus.NotStarted) {
+  if (details.status !== ReadingStatus.NotStarted || !serverAssignsNow) {
     steps.push('status');
   }
 
-  const started = details.startedDate ?? null;
+  const started = details.status === ReadingStatus.NotStarted ? null : (details.startedDate ?? null);
 
-  // Okuyorum: sunucu baslangici "simdi" (UTC) yapar. Kullanicinin sectigi yerel gun UTC gunune esitse
-  // ayrica istek gerekmez; farkliysa (ornegin Turkiye'de 00:00-03:00) secilen gun acikca gonderilir.
-  // Okudum: baslangic girilmisse gonderilir.
-  if (details.status === ReadingStatus.Reading && started !== null && !isSameDate(started, todayUtc(now))) {
+  // Okuyorum: sunucu baslangici "simdi" (UTC, TAM tarih) yapar.
+  //   - "Bilmiyorum": durumdan sonra { startedDateUnknown: true } ile temizlenir.
+  //   - Secilen tarih TAM ve sunucunun atayacagi UTC gunune esitse ayrica istek gerekmez; kismi tarih (yil | ay-yil)
+  //     veya farkli bir gun (ornegin Turkiye'de 00:00-03:00) acikca gonderilir.
+  if (details.status === ReadingStatus.Reading) {
+    if (details.startedUnknown === true) {
+      steps.push('startedDate');
+    } else if (
+      started !== null &&
+      !(serverAssignsNow && started.month !== undefined && started.day !== undefined && isSameDate(started as LocalDate, todayUtc(now)))
+    ) {
+      steps.push('startedDate');
+    }
+  }
+  // Okudum ve Yarim Biraktim: baslangic girilmisse gonderilir.
+  if (
+    (details.status === ReadingStatus.Read || details.status === ReadingStatus.DidNotFinish) &&
+    started !== null
+  ) {
     steps.push('startedDate');
   }
-  if (details.status === ReadingStatus.Read && started !== null) {
-    steps.push('startedDate');
+
+  // Puan / yorum yalnizca Okudum'da ve en az biri doluysa gonderilir (zorunlu degil).
+  if (details.status === ReadingStatus.Read && reviewPayload(details) !== null) {
+    steps.push('review');
   }
 
   return steps;
 }
 
-function dateKind(status: AddableStatus): 'none' | 'reading' | 'read' {
+// Gonderilecek puan/yorum; ikisi de bos ise null (istek atilmaz). Bos yorum gonderilmez.
+function reviewPayload(details: AddDetails): UpdateReviewRequest | null {
+  const review = details.review?.trim() ?? '';
+  const rating = details.rating ?? null;
+  if (rating === null && review === '') return null;
+  return {
+    ...(rating !== null ? { rating } : {}),
+    ...(review !== '' ? { review } : {}),
+  };
+}
+
+// Kismi tarih govdesi (bitis ve baslangic): yalnizca bilinen bilesenler gider, bilinmeyenler HIC eklenmez.
+function partialPayload(date: PartialDate): PartialDate {
+  return {
+    year: date.year,
+    ...(date.month !== undefined ? { month: date.month } : {}),
+    ...(date.day !== undefined ? { day: date.day } : {}),
+  };
+}
+
+function dateKind(status: AddableStatus): AddDateKind {
   if (status === ReadingStatus.Reading) return 'reading';
   if (status === ReadingStatus.Read) return 'read';
+  if (status === ReadingStatus.DidNotFinish) return 'dnf';
   return 'none';
 }
 
@@ -209,7 +282,7 @@ export async function addBookWithDetails(
     throw new Error('Kaydedilen okuma durumu veya bitiş tarihi tekrar denemede değiştirilemez.');
   }
 
-  const steps = planAddSteps(details, now);
+  const steps = planAddSteps(details, now, progress.userBook?.status ?? null);
   const completed = [...progress.completed];
   let userBook = progress.userBook;
   let appliedStatus = progress.appliedStatus;
@@ -226,24 +299,35 @@ export async function addBookWithDetails(
           details.status === ReadingStatus.Read
             ? details.finishedUnknown === true
               ? { finishedDateUnknown: true }
-              : { finishedDate: details.finishedDate! }
+              : { finishedDate: partialPayload(details.finishedDate!) }
             : undefined;
         userBook = await updateStatus(userBook!.id, details.status, extra);
         appliedStatus = details.status;
         appliedFinishedKey = finishedKey(details);
+      } else if (step === 'review') {
+        userBook = await updateReviewAndRating(userBook!.id, reviewPayload(details)!);
       } else {
-        userBook = await updateStartedDate(userBook!.id, details.startedDate!);
+        // Okuyorum + "Bilmiyorum": baslangic durum adiminda sunucu tarafindan "simdi" yapilmistir; temizlenir.
+        userBook = await updateStartedDate(
+          userBook!.id,
+          details.startedUnknown === true ? 'unknown' : details.startedDate!,
+        );
       }
     } catch (e) {
       // Kitap henuz eklenmediyse (ilk adim) duz hata; eklendiyse kismi basari.
       if (step === 'add') throw e;
 
-      throw new PartialAddError(userBook!, toApiError(e), step, {
-        userBook,
-        completed,
-        appliedStatus,
-        appliedFinishedKey,
-      });
+      // Okuyorum'da durum kaydedildi (baslangic sunucuda bugune ayarli) ama secilen baslangic kaydedilemediyse
+      // kullaniciya gercek durum soylenir. Adim 'startedDate' olarak kalir ve yeniden denenebilir.
+      const readingStartFailed = step === 'startedDate' && details.status === ReadingStatus.Reading;
+
+      throw new PartialAddError(
+        userBook!,
+        toApiError(e),
+        step,
+        { userBook, completed, appliedStatus, appliedFinishedKey },
+        readingStartFailed ? PARTIAL_MESSAGES.startedDateReading : undefined,
+      );
     }
 
     completed.push(step);

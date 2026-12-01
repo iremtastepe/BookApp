@@ -59,6 +59,19 @@ public class UserBook
     //     ile tam tarih olarak düzenleyebilir.
     public DateTime? StartedAt { get; set; }
 
+    // Başlangıç tarihinin hassasiyete göre bileşenleri (FinishedYear/Month/Day ile aynı model).
+    // Kısmi tarihleri destekler; bilinmeyen bileşen ASLA uydurulmaz (1 Ocak / ayın 1'i gibi yapay değer yazılmaz):
+    //   - Yalnızca yıl: StartedYear dolu, diğerleri null
+    //   - Ay ve yıl: StartedYear ve StartedMonth dolu, StartedDay null
+    //   - Tam tarih: üçü de dolu
+    //   - Tarih bilinmiyor: üçü de null
+    // Geçiş dönemi (ekle/doldur): StartedAt eski alandır ve geriye dönük uyumluluk için korunur; yalnızca GERÇEK
+    // tam tarih bilindiğinde (yıl+ay+gün) dolu tutulur, kısmi veya bilinmeyen tarihte null kalır. Mevcut StartedAt
+    // değerleri migration ile UTC takvim gününe göre bu alanlara aktarılmıştır.
+    public int? StartedYear { get; set; }
+    public int? StartedMonth { get; set; }
+    public int? StartedDay { get; set; }
+
     // Kullanıcının bu kitabı bitirdiği takvim yılı, ayı ve günü (Single Source of Truth).
     // Yalnızca Status "Read" olan kitaplarda anlamlıdır. Kısmi tarihleri destekler:
     //   - Yalnızca yıl: FinishedYear dolu, diğerleri null

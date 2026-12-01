@@ -38,6 +38,30 @@ public class UserBookConfiguration : IEntityTypeConfiguration<UserBook>
                 "((NOT ((\"FinishedYear\" % 4 = 0 AND \"FinishedYear\" % 100 <> 0) OR (\"FinishedYear\" % 400 = 0))) AND \"FinishedDay\" <= 28)" +
                 "))" +
                 "))");
+
+            // Başlangıç tarihi bileşenleri için aynı dört kural (Finished* ile birebir aynı mantık):
+            // StartedAt korunur; bu kısıtlamalar yalnızca yeni StartedYear/StartedMonth/StartedDay alanlarını denetler.
+            t.HasCheckConstraint("CK_UserBooks_StartedDate_Hierarchy",
+                "(\"StartedYear\" IS NULL AND \"StartedMonth\" IS NULL AND \"StartedDay\" IS NULL) OR " +
+                "(\"StartedYear\" IS NOT NULL AND \"StartedMonth\" IS NULL AND \"StartedDay\" IS NULL) OR " +
+                "(\"StartedYear\" IS NOT NULL AND \"StartedMonth\" IS NOT NULL)");
+
+            t.HasCheckConstraint("CK_UserBooks_StartedYear_Range",
+                "\"StartedYear\" IS NULL OR (\"StartedYear\" >= 1 AND \"StartedYear\" <= 9999)");
+
+            t.HasCheckConstraint("CK_UserBooks_StartedMonth_Range",
+                "\"StartedMonth\" IS NULL OR (\"StartedMonth\" >= 1 AND \"StartedMonth\" <= 12)");
+
+            t.HasCheckConstraint("CK_UserBooks_StartedDay_CalendarValid",
+                "\"StartedDay\" IS NULL OR (" +
+                "\"StartedDay\" >= 1 AND (" +
+                "(\"StartedMonth\" IN (1, 3, 5, 7, 8, 10, 12) AND \"StartedDay\" <= 31) OR " +
+                "(\"StartedMonth\" IN (4, 6, 9, 11) AND \"StartedDay\" <= 30) OR " +
+                "(\"StartedMonth\" = 2 AND (" +
+                "(((\"StartedYear\" % 4 = 0 AND \"StartedYear\" % 100 <> 0) OR (\"StartedYear\" % 400 = 0)) AND \"StartedDay\" <= 29) OR " +
+                "((NOT ((\"StartedYear\" % 4 = 0 AND \"StartedYear\" % 100 <> 0) OR (\"StartedYear\" % 400 = 0))) AND \"StartedDay\" <= 28)" +
+                "))" +
+                "))");
         });
 
         // Yıllık hedef ve aylık istatistik sorguları için birleşik (composite) indeksler

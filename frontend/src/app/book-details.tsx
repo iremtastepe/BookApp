@@ -1,7 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Keyboard,
+  LayoutAnimation,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '../api/ApiError';
@@ -14,21 +23,28 @@ import {
   PartialAddError,
   validateAddDetails,
 } from '../api/books';
-import { AddableStatus, ReadingStatus, readingStatusLabels } from '../api/types';
+import { AddableStatus, ReadingStatus } from '../api/types';
 import { AppButton } from '../components/AppButton';
 import { BackButton } from '../components/BackButton';
-import { BookHero } from '../components/BookHero';
+import { BookCover } from '../components/BookCover';
 import { DateField } from '../components/DateField';
-import { StatusCards } from '../components/StatusCards';
+import { RatingReview } from '../components/RatingReview';
+import { StatusCards, statusLabel, statusOption } from '../components/StatusCards';
 import { useLoad } from '../hooks/useLoad';
 import { colors, fonts } from '../theme/colors';
-import { formatDateTr, LocalDate, todayLocal } from '../utils/dates';
-
-// Başarı mesajının ekranda kalma süresi (ms), sonra Ana Sayfa'ya dönülür.
-const SUCCESS_DISPLAY_MS = 1400;
+import {
+  AddDateState,
+  addDatesFor,
+  DateChoice,
+  defaultAddDateState,
+  finishBounds,
+  formatPartialDateTr,
+  selectAddStatus,
+  startBounds,
+} from '../utils/dates';
 
 // Bu uzunluktan uzun açıklamalar kısaltılır ("Devamını oku").
-const LONG_DESCRIPTION = 220;
+const LONG_DESCRIPTION = 110;
 
 function messageOf(e: unknown): string {
   if (e instanceof ApiError) return e.message;
@@ -36,9 +52,13 @@ function messageOf(e: unknown): string {
   return 'Beklenmeyen bir hata oluştu.';
 }
 
+const formatRating = (rating: number) => String(rating).replace('.', ',');
+
 // Ortak kitap detay / ekleme ekranı. Kitap Ekle (arama) ve ISBN Tara (barkod) akışlarının ikisi de buraya gelir:
-// /book-details?bookId=<katalog id>. Kullanıcı kitabı kontrol eder, okuma durumunu ve (duruma göre) tarihleri seçer,
-// kitaplığına ekler.
+// /book-details?bookId=<katalog id>.
+//
+// Akış: kullanıcı kitabı görür -> okuma durumunu KENDİSİ seçer (hiçbiri varsayılan seçili değildir; seçmeden ekleyemez)
+// -> yalnızca o duruma ait alanlar açılır (tarihler; Okudum'da puan/yorum) -> kitaplığına ekler.
 export default function BookDetailsScreen() {
   const { bookId } = useLocalSearchParams<{ bookId?: string }>();
   const id = Number(bookId);
@@ -60,16 +80,17 @@ export default function BookDetailsScreen() {
   const load = useLoad(loadBook);
   const book = load.data;
 
-  // Seçimler
-  const [status, setStatus] = useState<AddableStatus>(ReadingStatus.NotStarted);
+  // Okuma durumu: null = henüz seçilmedi (ekran açılışında hiçbiri seçili değildir).
+  const [status, setStatus] = useState<AddableStatus | null>(null);
 
-  // Tarih seçimleri DURUMA GÖRE AYRI tutulur: Okuyorum'un başlangıç tarihi ile Okudum'un (isteğe bağlı)
-  // başlangıç tarihi birbirinden bağımsızdır; bir durumda yapılan seçim diğerine taşınmaz.
-  // Başka duruma geçip geri dönüldüğünde kullanıcının o durum için yaptığı seçim korunur.
-  const [readingStart, setReadingStart] = useState<LocalDate | null>(null); // Okuyorum: varsayılan bugün
-  const [readStart, setReadStart] = useState<LocalDate | null>(null); // Okudum: isteğe bağlı, boş başlar
-  const [readFinish, setReadFinish] = useState<LocalDate | null>(null); // Okudum: varsayılan bugün
-  const [finishedUnknown, setFinishedUnknown] = useState(false);
+  // Tarih durumu (kurallar utils/dates.ts'te): durum değişince tamamı o durumun varsayılanına sıfırlanır,
+  // böylece önceki durumun tarihleri ne ekranda görünür ne de API'ye gider.
+  const [dates, setDates] = useState<AddDateState>(() => defaultAddDateState(ReadingStatus.NextUp));
+
+  // Puan ve yorum durum değişince SİLİNMEZ (kullanıcı tekrar "Okudum"a dönerse korunur); ama yalnızca
+  // "Okudum" seçiliyken görünür ve gönderilir.
+  const [rating, setRating] = useState<number | null>(null);
+  const [review, setReview] = useState('');
   const [expanded, setExpanded] = useState(false);
 
   // İşlem durumu
@@ -78,16 +99,12 @@ export default function BookDetailsScreen() {
   const [error, setError] = useState('');
   const [progress, setProgress] = useState<AddProgress>(emptyAddProgress());
   const [partial, setPartial] = useState<PartialAddError | null>(null);
-  const [success, setSuccess] = useState<{ title: string; text: string } | null>(null);
+  const [success, setSuccess] = useState<{ title: string; text: string; extra: string | null; cover: string | null } | null>(
+    null,
+  );
 
   // Durum adımı kaydedildiyse durum ve bitiş tarihi artık değiştirilemez (kitap yeniden eklenmez, yalnızca kalan adımlar yapılır).
   const statusLocked = progress.completed.includes('status');
-
-  useEffect(() => {
-    if (success === null) return;
-    const timer = setTimeout(goHome, SUCCESS_DISPLAY_MS);
-    return () => clearTimeout(timer);
-  }, [success]);
 
   function goHome() {
     // Ekleme akışının tüm ekranlarını kapatıp Ana Sayfa'ya döner (sayaçlar sekme odağında yenilenir).
@@ -96,6 +113,12 @@ export default function BookDetailsScreen() {
     } else {
       router.replace('/home');
     }
+  }
+
+  // Geçmişte okunan çok sayıda kitabı arka arkaya eklemek için: doğrudan (temiz) arama ekranına döner.
+  // `fresh` arama ekranını temiz bir sayfaya sıfırlar; ekran yığında zaten varsa ona dönülür (yığın büyümez).
+  function addAnother() {
+    router.dismissTo({ pathname: '/add-book', params: { fresh: String(Date.now()) } });
   }
 
   function goBack() {
@@ -107,37 +130,45 @@ export default function BookDetailsScreen() {
   }
 
   function handleSelectStatus(next: AddableStatus) {
+    if (next === status) return;
+    // Seçime göre açılan alanlar yumuşakça kayar (web'de etkisiz).
+    if (Platform.OS !== 'web') LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setStatus(next);
+    setDates((state) => selectAddStatus(state, status, next));
     setError('');
-
-    // Yalnızca o durum İLK kez seçildiğinde varsayılan atanır; sonraki geçişlerde kullanıcının seçimi korunur.
-    if (next === ReadingStatus.Reading && readingStart === null) {
-      setReadingStart(todayLocal()); // Okuyorum: başlangıç varsayılan bugün
-    } else if (next === ReadingStatus.Read && readFinish === null && !finishedUnknown) {
-      setReadFinish(todayLocal()); // Okudum: bitiş varsayılan bugün; başlangıç BOŞ kalır
-    }
   }
 
-  function handleUnknownChange(unknown: boolean) {
-    setFinishedUnknown(unknown);
+  function changeStart(start: DateChoice) {
+    setDates((state) => ({ ...state, start }));
     setError('');
-    // "Hatırlamıyorum" kapatılınca bitiş tarihi (hiç seçilmediyse) bugüne döner.
-    if (!unknown && readFinish === null) setReadFinish(todayLocal());
   }
 
-  // Sunucuya gidecek seçimler: yalnızca seçili durumla ilgili tarihler dolu olur.
-  const startedDate =
-    status === ReadingStatus.Reading ? readingStart : status === ReadingStatus.Read ? readStart : null;
-  const details: AddDetails = {
-    status,
-    startedDate,
-    finishedDate: status === ReadingStatus.Read && !finishedUnknown ? readFinish : null,
-    finishedUnknown: status === ReadingStatus.Read ? finishedUnknown : false,
-  };
-  const problem = validateAddDetails(details);
+  function changeFinish(finish: DateChoice) {
+    setDates((state) => ({ ...state, finish }));
+    setError('');
+  }
+
+  // Sunucuya gidecek seçimler: yalnızca seçili durumla ilgili alanlar dolu olur.
+  const isRead = status === ReadingStatus.Read;
+  const isReading = status === ReadingStatus.Reading;
+  const isDnf = status === ReadingStatus.DidNotFinish;
+  const details: AddDetails | null =
+    status === null
+      ? null
+      : {
+          status,
+          ...addDatesFor(dates, status),
+          rating: isRead ? rating : null,
+          review: isRead ? review : '',
+        };
+  const problem = details === null ? null : validateAddDetails(details);
+
+  // Seçici sınırları: başlangıç bitişten sonra, bitiş başlangıçtan önce seçilemez (kısmi tarihlerle uyumlu).
+  const startRange = startBounds(isRead ? (details?.finishedDate ?? null) : null);
+  const finishRange = finishBounds(details?.startedDate ?? null);
 
   async function handleSubmit() {
-    if (busy.current || book === null) return;
+    if (busy.current || book === null || details === null) return;
 
     const invalid = validateAddDetails(details);
     if (invalid !== null) {
@@ -152,7 +183,7 @@ export default function BookDetailsScreen() {
       // Tamamlanan adımlar (özellikle kitabı ekleyen POST) progress sayesinde tekrar yapılmaz.
       await addBookWithDetails(book.id, details, progress);
       setPartial(null);
-      setSuccess({ title: book.title, text: summary() });
+      setSuccess({ title: book.title, text: summary(details), extra: ratingSummary(), cover: book.coverImageUrl });
     } catch (e) {
       if (e instanceof PartialAddError) {
         // Kitap kitaplığa eklendi, sonraki adım başarısız: kaldığı yerden devam edilecek.
@@ -169,15 +200,25 @@ export default function BookDetailsScreen() {
     }
   }
 
-  // Başarı ekranındaki özet: "Okudum · 20 Kasım 2026"
-  function summary(): string {
-    const label = readingStatusLabels[status];
-    if (status === ReadingStatus.Reading && startedDate !== null) return `${label} · ${formatDateTr(startedDate)}`;
-    if (status === ReadingStatus.Read) {
-      if (finishedUnknown) return `${label} · Bitiş tarihi bilinmiyor`;
-      if (readFinish !== null) return `${label} · ${formatDateTr(readFinish)}`;
+  // Başarı ekranındaki tarih özeti: "Mayıs 2023" gibi; tarih yoksa boş.
+  function summary(d: AddDetails): string {
+    if (d.status === ReadingStatus.Reading) {
+      if (d.startedUnknown) return 'Başlangıç tarihi bilinmiyor';
+      if (d.startedDate) return formatPartialDateTr(d.startedDate);
     }
-    return label;
+    if (d.status === ReadingStatus.Read) {
+      if (d.finishedUnknown) return 'Bitiş tarihi bilinmiyor';
+      if (d.finishedDate) return formatPartialDateTr(d.finishedDate);
+    }
+    return '';
+  }
+
+  function ratingSummary(): string | null {
+    if (!isRead) return null;
+    const parts: string[] = [];
+    if (rating !== null) parts.push(`★ ${formatRating(rating)}`);
+    if (review.trim() !== '') parts.push('Yorum eklendi');
+    return parts.length > 0 ? parts.join(' · ') : null;
   }
 
   // ---- Kitap yükleniyor / yüklenemedi ----
@@ -185,7 +226,7 @@ export default function BookDetailsScreen() {
   if (book === null) {
     return (
       <SafeAreaView style={styles.screen}>
-        <View style={styles.navigation}>
+        <View style={styles.topBar}>
           <BackButton onPress={goBack} />
         </View>
         <View style={styles.center}>
@@ -208,20 +249,42 @@ export default function BookDetailsScreen() {
   // ---- Başarı ----
 
   if (success !== null) {
+    const accent = (status !== null ? statusOption(status)?.accent : undefined) ?? colors.secondary;
     return (
       <SafeAreaView style={styles.screen}>
         <View style={styles.center}>
-          <SymbolView
-            name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }}
-            size={72}
-            tintColor={colors.secondary}
-          />
-          <Text style={styles.successTitle}>Kitap kitaplığına eklendi</Text>
-          <Text style={styles.successBook}>{success.title}</Text>
-          <Text style={styles.centerText}>{success.text}</Text>
-          <View style={styles.centerAction}>
-            <AppButton title="Ana Sayfa'ya Dön" onPress={goHome} />
+          <View style={styles.successCover}>
+            <View style={styles.coverShadow}>
+              <BookCover title={success.title} uri={success.cover} width={96} height={144} radius={10} fontSize={12} />
+            </View>
+            <View style={styles.badge}>
+              <SymbolView
+                name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+                size={18}
+                tintColor={colors.surface}
+              />
+            </View>
           </View>
+
+          <Text style={styles.successTitle}>Kitaplığına eklendi</Text>
+          <Text style={styles.successBook} numberOfLines={2}>
+            {success.title}
+          </Text>
+
+          {status !== null ? (
+            <View style={[styles.statusPill, { backgroundColor: accent }]}>
+              <Text style={styles.statusPillText}>{statusLabel(status)}</Text>
+            </View>
+          ) : null}
+          {success.text !== '' ? <Text style={styles.centerText}>{success.text}</Text> : null}
+          {success.extra ? <Text style={styles.centerText}>{success.extra}</Text> : null}
+
+          <View style={styles.centerAction}>
+            <AppButton title="Başka Kitap Ekle" onPress={addAnother} />
+          </View>
+          <Text style={styles.link} onPress={goHome} accessibilityRole="button">
+            Ana Sayfa&apos;ya Dön
+          </Text>
         </View>
       </SafeAreaView>
     );
@@ -229,105 +292,132 @@ export default function BookDetailsScreen() {
 
   // ---- Ana ekran ----
 
-  const isRead = status === ReadingStatus.Read;
-  const isReading = status === ReadingStatus.Reading;
   const longDescription = (book.description?.length ?? 0) > LONG_DESCRIPTION;
   const inPartial = progress.completed.includes('add');
+  const facts = [
+    book.publishedYear !== null ? `${book.publishedYear}` : null,
+    book.pageCount !== null ? `${book.pageCount} sayfa` : null,
+    book.genre,
+  ].filter((fact): fact is string => fact !== null && fact !== '');
 
   return (
     // Yalnızca ÜST güvenli alan burada uygulanır. Alt güvenli alanı (ana ekran çubuğu) alt panel kendi
     // arka planıyla doldurur; böylece panel ekranın en altına kadar uzanır, altında boşluk kalmaz.
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <View style={styles.navigation}>
+      <View style={styles.topBar}>
         <BackButton onPress={goBack} />
+        <Text style={styles.topTitle}>Kitabı Ekle</Text>
+        <View style={styles.topSpacer} />
       </View>
 
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         contentInsetAdjustmentBehavior="never"
         showsVerticalScrollIndicator={false}>
-        <BookHero book={book} />
+        {/* Kitap kartı: krem zemin, gölgeli kapak, serif başlık */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroRow}>
+            <View style={styles.coverShadow}>
+              <BookCover
+                title={book.title}
+                uri={book.coverImageUrl}
+                width={78}
+                height={117}
+                radius={8}
+                fontSize={11}
+              />
+            </View>
 
-        {book.description ? (
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Açıklama</Text>
-            <Text style={styles.description} numberOfLines={expanded ? undefined : 4}>
-              {book.description}
-            </Text>
-            {longDescription ? (
-              <Text style={styles.link} onPress={() => setExpanded((open) => !open)} accessibilityRole="button">
-                {expanded ? 'Daha az göster' : 'Devamını oku'}
+            <View style={styles.heroTexts}>
+              <Text style={styles.heroTitle} numberOfLines={3}>
+                {book.title}
               </Text>
-            ) : null}
+              <Text style={styles.heroAuthor} numberOfLines={2}>
+                {book.author}
+              </Text>
+              {facts.length > 0 ? (
+                <Text style={styles.heroFacts} numberOfLines={2}>
+                  {facts.join('  ·  ')}
+                </Text>
+              ) : null}
+            </View>
           </View>
-        ) : null}
+
+          {book.description ? (
+            <View style={styles.description}>
+              <Text style={styles.descriptionText} numberOfLines={expanded ? undefined : 2}>
+                {book.description}
+              </Text>
+              {longDescription ? (
+                <Text style={styles.link} onPress={() => setExpanded((open) => !open)} accessibilityRole="button">
+                  {expanded ? 'Daha az göster' : 'Devamını oku'}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Okuma durumu</Text>
+          <Text style={styles.sectionTitle}>Bu kitap senin için ne durumda?</Text>
           <StatusCards value={status} onChange={handleSelectStatus} disabled={submitting || statusLocked} />
         </View>
 
-        {isReading || isRead ? (
+        {isRead ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Tarihler</Text>
+            <View style={styles.datesCard}>
+              <DateField
+                label="Başlangıç tarihi"
+                caption="Gün, ay veya yıl · isteğe bağlı"
+                icon={{ ios: 'play.circle', android: 'play_circle', web: 'play_circle' }}
+                allowPartial
+                choice={dates.start}
+                onChange={changeStart}
+                minDate={startRange.min}
+                maxDate={startRange.max}
+                disabled={submitting}
+                divider
+              />
+              <DateField
+                label="Bitiş tarihi"
+                caption="Gün, ay veya yıl"
+                icon={{ ios: 'flag', android: 'flag', web: 'flag' }}
+                allowPartial
+                choice={dates.finish}
+                onChange={changeFinish}
+                minDate={finishRange.min}
+                maxDate={finishRange.max}
+                disabled={submitting || statusLocked}
+              />
+            </View>
+            {problem !== null ? <Text style={styles.problem}>{problem}</Text> : null}
 
-            <DateField
-              // Okuyorum ve Okudum için ayrı alanlar (ayrı state): biri diğerinin değerini devralmaz.
-              key={isRead ? 'read-start' : 'reading-start'}
-              label="Başlangıç tarihi"
-              hint={isRead ? 'İsteğe bağlı' : undefined}
-              value={startedDate}
-              onChange={(date) => {
-                (isRead ? setReadStart : setReadingStart)(date);
-                setError('');
-              }}
-              clearable={isRead}
-              // Başlangıç, seçilmiş bir bitiş tarihinden sonra olamaz.
-              maxDate={isRead && !finishedUnknown && readFinish !== null ? readFinish : undefined}
+            <RatingReview
+              rating={rating}
+              review={review}
+              onRatingChange={setRating}
+              onReviewChange={setReview}
               disabled={submitting}
             />
+          </View>
+        ) : null}
 
-            {isRead ? (
-              <>
-                {/* "Hatırlamıyorum" anahtarı Bitiş alanının kartının İÇİNDE, tarih satırının hemen altında durur:
-                    tek grup. Anahtar açılınca tarih satırı "Bilinmiyor" olur (alan yok olmaz, ekran zıplamaz). */}
-                <DateField
-                  label="Bitiş tarihi"
-                  value={finishedUnknown ? null : readFinish}
-                  placeholder="Bilinmiyor"
-                  onChange={(date) => {
-                    setReadFinish(date);
-                    setError('');
-                  }}
-                  // Bitiş, seçilmiş bir başlangıç tarihinden önce olamaz.
-                  minDate={startedDate ?? undefined}
-                  disabled={submitting || statusLocked || finishedUnknown}
-                  footer={
-                    <View style={[styles.switchRow, (submitting || statusLocked) && styles.dim]}>
-                      <Text style={styles.switchLabel}>Bitiş tarihini hatırlamıyorum</Text>
-                      <Switch
-                        value={finishedUnknown}
-                        onValueChange={handleUnknownChange}
-                        disabled={submitting || statusLocked}
-                        trackColor={{ false: colors.border, true: colors.primary }}
-                        accessibilityLabel="Bitiş tarihini hatırlamıyorum"
-                      />
-                    </View>
-                  }
-                />
-
-                {finishedUnknown ? (
-                  <Text style={styles.note}>
-                    Okunan kitap sayına eklenir; ancak tarihi bilinmediği için yıllık hedefe ve aylık/yıllık
-                    istatistiklere dahil edilmez.
-                  </Text>
-                ) : null}
-              </>
-            ) : null}
-
-            {problem !== null ? <Text style={styles.error}>{problem}</Text> : null}
+        {isReading || isDnf ? (
+          <View style={styles.section}>
+            <View style={styles.datesCard}>
+              <DateField
+                label="Başlangıç tarihi"
+                caption={isDnf ? 'Gün, ay veya yıl · isteğe bağlı' : 'Gün, ay veya yıl · varsayılan: bugün'}
+                icon={{ ios: 'play.circle', android: 'play_circle', web: 'play_circle' }}
+                allowPartial
+                choice={dates.start}
+                onChange={changeStart}
+                disabled={submitting}
+              />
+            </View>
+            {problem !== null ? <Text style={styles.problem}>{problem}</Text> : null}
           </View>
         ) : null}
       </ScrollView>
@@ -343,10 +433,10 @@ export default function BookDetailsScreen() {
         {error !== '' ? <Text style={styles.error}>{error}</Text> : null}
 
         <AppButton
-          title={inPartial ? 'Tekrar Dene' : 'Kitaplığıma Ekle'}
+          title={status === null ? 'Önce bir okuma durumu seç' : inPartial ? 'Tekrar Dene' : 'Kitaplığıma Ekle'}
           onPress={() => void handleSubmit()}
           loading={submitting}
-          disabled={problem !== null}
+          disabled={status === null || problem !== null}
         />
 
         {inPartial && !submitting ? (
@@ -361,25 +451,73 @@ export default function BookDetailsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  navigation: { paddingHorizontal: 20, paddingTop: 4 },
-  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28, gap: 22 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 4,
+  },
+  topTitle: { fontFamily: fonts.serif, fontSize: 20, color: colors.primary },
+  topSpacer: { width: 44 },
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, gap: 18 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
   centerTitle: { fontFamily: fonts.serif, fontSize: 24, color: colors.primary, textAlign: 'center' },
   centerText: { fontFamily: fonts.sans, fontSize: 15, color: colors.muted, textAlign: 'center', lineHeight: 22 },
   centerAction: { alignSelf: 'stretch', marginTop: 16 },
-  successTitle: { fontFamily: fonts.serif, fontSize: 26, color: colors.secondary, textAlign: 'center', marginTop: 8 },
+  successCover: { marginBottom: 6 },
+  badge: {
+    position: 'absolute',
+    right: -12,
+    bottom: -12,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.secondary,
+    borderWidth: 3,
+    borderColor: colors.background,
+  },
+  successTitle: { fontFamily: fonts.serif, fontSize: 28, color: colors.secondary, textAlign: 'center', marginTop: 14 },
   successBook: { fontFamily: fonts.bold, fontSize: 16, color: colors.text, textAlign: 'center' },
-  section: { gap: 12 },
-  sectionTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.primary },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 18,
+  statusPill: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 999, marginTop: 2 },
+  statusPillText: { fontFamily: fonts.bold, fontSize: 14, color: colors.surface },
+  heroCard: {
+    backgroundColor: colors.tint,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 14,
-    gap: 8,
+    gap: 12,
   },
-  description: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.text },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  coverShadow: {
+    borderRadius: 8,
+    backgroundColor: colors.surface,
+    shadowColor: '#5A3A35',
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  heroTexts: { flex: 1, gap: 4 },
+  // lineHeight bilerek verilmedi: DM Serif Text'in satır metrikleri geniştir; dar bir lineHeight iOS'ta
+  // büyük harflerin ve Türkçe noktalı/şapkalı harflerin üst kısmını keser.
+  heroTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.primary },
+  heroAuthor: { fontFamily: fonts.sans, fontSize: 15, color: colors.text },
+  heroFacts: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted, marginTop: 2 },
+  description: { gap: 4, paddingTop: 2, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 10 },
+  descriptionText: { fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20, color: colors.text },
+  section: { gap: 12 },
+  sectionTitle: { fontFamily: fonts.serif, fontSize: 18, color: colors.primary },
+  datesCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
   link: {
     color: colors.primary,
     fontWeight: '600',
@@ -387,25 +525,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 14,
   },
-  // Bitiş tarihi kartının içindeki satır: kendi çerçevesi yok, kartın parçası.
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    minHeight: 44,
-  },
-  switchLabel: { flex: 1, fontFamily: fonts.sans, fontSize: 15, color: colors.text },
-  dim: { opacity: 0.55 },
-  note: {
-    fontFamily: fonts.sans,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.muted,
-    backgroundColor: colors.tint,
-    borderRadius: 12,
-    padding: 12,
-  },
+  problem: { fontFamily: fonts.sans, fontSize: 13, color: '#A75A5A', paddingHorizontal: 4 },
   error: { fontFamily: fonts.sans, fontSize: 13, color: '#A75A5A', textAlign: 'center' },
   scroll: { flex: 1 },
   footer: {

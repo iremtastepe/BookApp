@@ -115,8 +115,9 @@ public static class DateValidator
     }
 
     /// <summary>
-    /// Başlangıç tarihini doğrular. Başlangıç tarihi için tam tarih (yıl, ay ve gün) zorunludur.
-    /// Kısmi başlangıç tarihi kabul edilmez.
+    /// Başlangıç tarihini doğrular. Bitiş tarihiyle aynı hassasiyetler kabul edilir:
+    /// yalnızca yıl, ay ve yıl veya tam tarih. Yıl her durumda zorunludur; gün belirtildiyse ay da belirtilmelidir.
+    /// Bilinmeyen tarih bu metotla değil, StartedDateUnknown ile ifade edilir.
     /// </summary>
     public static void ValidateStartDate(CompletionDateDto? date)
     {
@@ -133,14 +134,10 @@ public static class DateValidator
         if (!hasYear)
             throw new ArgumentException("Başlangıç tarihi için yıl zorunludur.");
 
-        if (!hasMonth || !hasDay)
-            throw new ArgumentException("Başlangıç tarihi tam tarih olmalıdır (yıl, ay ve gün zorunludur).");
+        if (hasDay && !hasMonth)
+            throw new ArgumentException("Başlangıç tarihinde gün belirtildiğinde ay da belirtilmelidir.");
 
-        // Yukarıdaki kontroller yıl, ay ve günün dolu olduğunu garanti eder (aksi halde hata fırlatılır).
-        // Derleyici bunu hasYear/hasMonth/hasDay değişkenlerinden çıkaramadığı için null-forgiving (!) kullanıyoruz.
         var year = date.Year!.Value;
-        var month = date.Month!.Value;
-        var day = date.Day!.Value;
 
         if (year < MinYear)
             throw new ArgumentException($"Başlangıç yılı {MinYear} veya daha büyük olmalıdır.");
@@ -148,8 +145,32 @@ public static class DateValidator
         if (year > 9999)
             throw new ArgumentException("Gelecekteki bir tarih başlangıç tarihi olarak girilemez.");
 
+        // Yerel saat dilimi toleransı: UTC takvim gününden en fazla 1 gün ilerisi kabul edilir
+        var maxCalendarDate = DateTime.UtcNow.Date.AddDays(1);
+
+        // 1. Yalnızca yıl
+        if (!hasMonth)
+        {
+            if (year > maxCalendarDate.Year)
+                throw new ArgumentException($"Gelecekteki bir yıl ({year}) başlangıç yılı olarak girilemez.");
+
+            return;
+        }
+
+        var month = date.Month!.Value;
         ValidateMonth(month);
 
+        // 2. Ay ve yıl
+        if (!hasDay)
+        {
+            if (year > maxCalendarDate.Year || (year == maxCalendarDate.Year && month > maxCalendarDate.Month))
+                throw new ArgumentException("Gelecekteki bir ay/yıl başlangıç tarihi olarak girilemez.");
+
+            return;
+        }
+
+        // 3. Tam tarih
+        var day = date.Day!.Value;
         if (day < 1 || day > 31)
             throw new ArgumentException("Gün 1 ile 31 arasında olmalıdır.");
 
@@ -157,8 +178,6 @@ public static class DateValidator
         if (day > daysInMonth)
             throw new ArgumentException($"{year} yılı {month}. ayı için gün {daysInMonth} değerinden büyük olamaz.");
 
-        // Yerel saat dilimi toleransı: UTC takvim gününden en fazla 1 gün ilerisi kabul edilir
-        var maxCalendarDate = DateTime.UtcNow.Date.AddDays(1);
         var startDate = new DateTime(year, month, day);
 
         if (startDate > maxCalendarDate)
@@ -182,32 +201,40 @@ public static class DateValidator
     }
 
     /// <summary>
-    /// Başlangıç tarihinin bitirme tarihinden sonra olup olmadığını bilinen hassasiyete göre kontrol eder.
-    /// startedAt > finishedDate ise true döner (çelişki var).
+    /// Başlangıç tarihinin bitirme tarihinden sonra olup olmadığını, iki tarihin de BİLİNEN ortak hassasiyetinde kontrol eder.
+    /// Yalnızca kesin olarak kanıtlanabilen çelişki true döner (başlangıç yılı 2024, bitiş yılı 2023: çelişki;
+    /// başlangıç 2023, bitiş Mayıs 2023: tek başına çelişki değil). Bilinmeyen bileşen için asla varsayım yapılmaz.
     /// </summary>
-    public static bool IsStartedAfterFinished(DateTime startedAt, int? finishedYear, int? finishedMonth, int? finishedDay)
+    public static bool IsStartedAfterFinished(int startYear, int? startMonth, int? startDay, int? finishedYear, int? finishedMonth, int? finishedDay)
     {
         if (!finishedYear.HasValue)
             return false;
 
-        var startCalendarDate = ToUtcCalendarDate(startedAt);
+        if (startYear != finishedYear.Value)
+            return startYear > finishedYear.Value;
 
-        // 1. Sadece Yıl biliniyorsa
-        if (!finishedMonth.HasValue)
-            return startCalendarDate.Year > finishedYear.Value;
+        // Yıllar aynı: ay ancak iki tarafta da biliniyorsa karşılaştırılır
+        if (!startMonth.HasValue || !finishedMonth.HasValue)
+            return false;
 
-        // 2. Yıl ve Ay biliniyorsa
-        if (!finishedDay.HasValue)
-        {
-            if (startCalendarDate.Year != finishedYear.Value)
-                return startCalendarDate.Year > finishedYear.Value;
+        if (startMonth.Value != finishedMonth.Value)
+            return startMonth.Value > finishedMonth.Value;
 
-            return startCalendarDate.Month > finishedMonth.Value;
-        }
+        // Aylar aynı: gün ancak iki tarafta da biliniyorsa karşılaştırılır
+        if (!startDay.HasValue || !finishedDay.HasValue)
+            return false;
 
-        // 3. Tam Tarih biliniyorsa
-        var finishedDate = new DateOnly(finishedYear.Value, finishedMonth.Value, finishedDay.Value);
-        return startCalendarDate > finishedDate;
+        return startDay.Value > finishedDay.Value;
+    }
+
+    /// <summary>
+    /// Başlangıç tarihinin (tam tarih) bitirme tarihinden sonra olup olmadığını bilinen hassasiyete göre kontrol eder.
+    /// startedAt > finishedDate ise true döner (çelişki var).
+    /// </summary>
+    public static bool IsStartedAfterFinished(DateTime startedAt, int? finishedYear, int? finishedMonth, int? finishedDay)
+    {
+        var start = ToUtcCalendarDate(startedAt);
+        return IsStartedAfterFinished(start.Year, start.Month, start.Day, finishedYear, finishedMonth, finishedDay);
     }
 
     /// <summary>
@@ -220,6 +247,29 @@ public static class DateValidator
         var dnfDate = ToUtcCalendarDate(didNotFinishAt);
 
         return startDate > dnfDate.AddDays(1);
+    }
+
+    /// <summary>
+    /// Kısmi veya tam başlangıç tarihinin yarım bırakma tarihinden (UTC takvim günü + 1 gün tolerans) sonra olup
+    /// olmadığını, başlangıcın BİLİNEN hassasiyetinde kontrol eder. Yalnızca kanıtlanabilen çelişki true döner.
+    /// </summary>
+    public static bool IsStartedAfterDidNotFinish(int startYear, int? startMonth, int? startDay, DateTime didNotFinishAt)
+    {
+        var limit = ToUtcCalendarDate(didNotFinishAt).AddDays(1);
+
+        if (startYear != limit.Year)
+            return startYear > limit.Year;
+
+        if (!startMonth.HasValue)
+            return false;
+
+        if (startMonth.Value != limit.Month)
+            return startMonth.Value > limit.Month;
+
+        if (!startDay.HasValue)
+            return false;
+
+        return startDay.Value > limit.Day;
     }
 
     /// <summary>

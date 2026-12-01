@@ -159,6 +159,266 @@ public class LibraryStartedDateEndpointTests : IClassFixture<CustomWebApplicatio
         Assert.Equal(new DateOnly(2024, 3, 15), updated.StartedDate);
     }
 
+    // Yardımcı: kullanıcı + kitap oluşturur, istenen duruma getirir.
+    private async Task<(HttpClient Client, int Id)> CreateBookWithStatusAsync(string email, ReadingStatus status, CompletionDateDto? finished = null)
+    {
+        var (client, _, _) = await CreateUserAsync(email, "Password123!");
+
+        var createBookResponse = await client.PostAsJsonAsync("/api/books", new CreateBookRequest
+        {
+            Title = "Book " + email,
+            Author = "Author",
+            PageCount = 150
+        });
+        createBookResponse.EnsureSuccessStatusCode();
+        var book = await createBookResponse.Content.ReadFromJsonAsync<BookResponse>();
+
+        var addLibResponse = await client.PostAsJsonAsync("/api/library", new AddToLibraryRequest { BookId = book!.Id });
+        addLibResponse.EnsureSuccessStatusCode();
+        var userBook = await addLibResponse.Content.ReadFromJsonAsync<UserBookDto>();
+
+        var statusResponse = await client.PutAsJsonAsync($"/api/library/{userBook!.Id}/status", new UpdateUserBookStatusRequest
+        {
+            Status = status,
+            FinishedDate = finished
+        });
+        statusResponse.EnsureSuccessStatusCode();
+        return (client, userBook.Id);
+    }
+
+    private static Task<HttpResponseMessage> PutStarted(HttpClient client, int id, UpdateStartedDateRequest body)
+        => client.PutAsJsonAsync($"/api/library/{id}/started-date", body);
+
+    [Fact]
+    public async Task PutStartedDate_YearOnly_WritesComponentsAndLeavesStartedAtNull()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_yearonly@test.com", ReadingStatus.Reading);
+
+        var response = await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2022 } });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var dto = await response.Content.ReadFromJsonAsync<UserBookDto>();
+        Assert.Equal(2022, dto!.StartedYear);
+        Assert.Null(dto.StartedMonth);
+        Assert.Null(dto.StartedDay);
+        Assert.Null(dto.StartedAt);
+        Assert.Null(dto.StartedDate);
+    }
+
+    [Fact]
+    public async Task PutStartedDate_MonthYear_WritesComponentsAndLeavesStartedAtNull()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_monthyear@test.com", ReadingStatus.Reading);
+
+        var response = await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2022, Month = 5 } });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var dto = await response.Content.ReadFromJsonAsync<UserBookDto>();
+        Assert.Equal(2022, dto!.StartedYear);
+        Assert.Equal(5, dto.StartedMonth);
+        Assert.Null(dto.StartedDay);
+        Assert.Null(dto.StartedAt);
+    }
+
+    [Fact]
+    public async Task PutStartedDate_FullDate_DualWritesStartedAtAndComponents()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_full@test.com", ReadingStatus.Reading);
+
+        var response = await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2022, Month = 5, Day = 17 } });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var dto = await response.Content.ReadFromJsonAsync<UserBookDto>();
+        Assert.Equal((2022, 5, 17), (dto!.StartedYear!.Value, dto.StartedMonth!.Value, dto.StartedDay!.Value));
+        Assert.Equal(new DateTime(2022, 5, 17, 0, 0, 0, DateTimeKind.Utc), dto.StartedAt);
+        Assert.Equal(new DateOnly(2022, 5, 17), dto.StartedDate);
+    }
+
+    [Fact]
+    public async Task PutStartedDate_PartialAfterFull_ClearsStartedAt()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_partialafterfull@test.com", ReadingStatus.Reading);
+
+        await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2022, Month = 5, Day = 17 } });
+        var response = await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2021, Month = 3 } });
+
+        var dto = await response.Content.ReadFromJsonAsync<UserBookDto>();
+        Assert.Equal(2021, dto!.StartedYear);
+        Assert.Equal(3, dto.StartedMonth);
+        Assert.Null(dto.StartedDay);
+        Assert.Null(dto.StartedAt);
+    }
+
+    [Fact]
+    public async Task PutStartedDate_Unknown_ClearsEverything()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_unknown@test.com", ReadingStatus.Reading);
+
+        await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2022, Month = 5, Day = 17 } });
+        var response = await PutStarted(client, id, new UpdateStartedDateRequest { StartedDateUnknown = true });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var dto = await response.Content.ReadFromJsonAsync<UserBookDto>();
+        Assert.Null(dto!.StartedYear);
+        Assert.Null(dto.StartedMonth);
+        Assert.Null(dto.StartedDay);
+        Assert.Null(dto.StartedAt);
+        Assert.Null(dto.StartedDate);
+    }
+
+    [Fact]
+    public async Task PutStartedDate_DateAndUnknownTogether_Returns400()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_both@test.com", ReadingStatus.Reading);
+
+        var response = await PutStarted(client, id, new UpdateStartedDateRequest
+        {
+            StartedDate = new CompletionDateDto { Year = 2022 },
+            StartedDateUnknown = true
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PutStartedDate_UnknownFalseWithoutDate_Returns400()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_unknownfalse@test.com", ReadingStatus.Reading);
+
+        var response = await PutStarted(client, id, new UpdateStartedDateRequest { StartedDateUnknown = false });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PutStartedDate_DayWithoutMonth_Returns400()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_daynomonth@test.com", ReadingStatus.Reading);
+
+        var response = await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2022, Day = 4 } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PutStartedDate_NotStarted_UnknownAlsoRejected()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_notstarted_unknown@test.com", ReadingStatus.NotStarted);
+
+        var response = await PutStarted(client, id, new UpdateStartedDateRequest { StartedDateUnknown = true });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PutStartedDate_ReadBook_StartYearAfterFinishYear_Returns400()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_read_conflict@test.com", ReadingStatus.Read, new CompletionDateDto { Year = 2023 });
+
+        var response = await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2024 } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PutStartedDate_ReadBook_SameYearAsFinishMonth_IsNotAConflict()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_read_ok@test.com", ReadingStatus.Read, new CompletionDateDto { Year = 2023, Month = 5 });
+
+        var response = await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2023 } });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PutStartedDate_ReadBook_LaterMonthInSameYear_Returns400()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_read_month@test.com", ReadingStatus.Read, new CompletionDateDto { Year = 2023, Month = 5 });
+
+        var response = await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2023, Month = 6 } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateFinishedDate_BeforePartialStart_Returns400_ButSameYearIsOk()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_fin_after_partial@test.com", ReadingStatus.Read, new CompletionDateDto { Year = 2024 });
+        var startResponse = await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2024 } });
+        Assert.Equal(HttpStatusCode.OK, startResponse.StatusCode);
+
+        // Bitiş 2023 < başlangıç 2024 -> kesin çelişki
+        var bad = await client.PutAsJsonAsync($"/api/library/{id}/finished-date", new UpdateFinishedDateRequest
+        {
+            FinishedDate = new CompletionDateDto { Year = 2023 }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+
+        // Bitiş Mayıs 2024, başlangıç 2024 (yalnızca yıl) -> çelişki değil
+        var ok = await client.PutAsJsonAsync($"/api/library/{id}/finished-date", new UpdateFinishedDateRequest
+        {
+            FinishedDate = new CompletionDateDto { Year = 2024, Month = 5 }
+        });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+    }
+
+    [Fact]
+    public async Task StatusChange_ToNextUp_ClearsAllStartedComponents()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_reset@test.com", ReadingStatus.Reading);
+        await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2022, Month = 5 } });
+
+        var response = await client.PutAsJsonAsync($"/api/library/{id}/status", new UpdateUserBookStatusRequest { Status = ReadingStatus.NextUp });
+
+        var dto = await response.Content.ReadFromJsonAsync<UserBookDto>();
+        Assert.Null(dto!.StartedYear);
+        Assert.Null(dto.StartedMonth);
+        Assert.Null(dto.StartedDay);
+        Assert.Null(dto.StartedAt);
+    }
+
+    [Fact]
+    public async Task StatusChange_NextUpToReading_AssignsRealTodayComponentsAndStartedAt()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_nextup_reading@test.com", ReadingStatus.NextUp);
+
+        var response = await client.PutAsJsonAsync($"/api/library/{id}/status", new UpdateUserBookStatusRequest { Status = ReadingStatus.Reading });
+
+        var dto = await response.Content.ReadFromJsonAsync<UserBookDto>();
+        var today = DateTime.UtcNow.Date;
+        Assert.NotNull(dto!.StartedAt);
+        Assert.Equal(dto.StartedAt!.Value.ToUniversalTime().Year, dto.StartedYear);
+        Assert.Equal(dto.StartedAt.Value.ToUniversalTime().Month, dto.StartedMonth);
+        Assert.Equal(dto.StartedAt.Value.ToUniversalTime().Day, dto.StartedDay);
+        Assert.True(Math.Abs((dto.StartedAt.Value.ToUniversalTime().Date - today).TotalDays) <= 1);
+    }
+
+    [Fact]
+    public async Task StatusChange_ReadToReading_KeepsPartialStartAndDoesNotInventOne()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_read_reading@test.com", ReadingStatus.Read, new CompletionDateDto { Year = 2023 });
+        await PutStarted(client, id, new UpdateStartedDateRequest { StartedDate = new CompletionDateDto { Year = 2022 } });
+
+        var response = await client.PutAsJsonAsync($"/api/library/{id}/status", new UpdateUserBookStatusRequest { Status = ReadingStatus.Reading });
+
+        var dto = await response.Content.ReadFromJsonAsync<UserBookDto>();
+        Assert.Equal(2022, dto!.StartedYear);
+        Assert.Null(dto.StartedMonth);
+        Assert.Null(dto.StartedAt);
+    }
+
+    [Fact]
+    public async Task StatusChange_ReadWithoutStart_ToReading_StartStaysUnknown()
+    {
+        var (client, id) = await CreateBookWithStatusAsync("sd_unknown_reading@test.com", ReadingStatus.Read, new CompletionDateDto { Year = 2023 });
+
+        var response = await client.PutAsJsonAsync($"/api/library/{id}/status", new UpdateUserBookStatusRequest { Status = ReadingStatus.Reading });
+
+        var dto = await response.Content.ReadFromJsonAsync<UserBookDto>();
+        Assert.Null(dto!.StartedYear);
+        Assert.Null(dto.StartedAt);
+    }
+
     [Fact]
     public async Task PutStartedDate_EmptyBody_Returns400BadRequest()
     {

@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -44,6 +44,27 @@ export default function AddBookScreen() {
 
   const isbnLookup = useIsbnLookup();
   const latestSearch = useRef(0); // üst üste aramalarda yalnızca sonuncunun sonucu kullanılır
+
+  // Seri ekleme: kitap eklendikten sonra "Başka Kitap Ekle" bu ekrana yeni bir `fresh` değeriyle döner;
+  // bu durumda arama temiz bir sayfaya sıfırlanır (eklenen kitap sonuç listesinde kalmaz).
+  const { fresh } = useLocalSearchParams<{ fresh?: string }>();
+  const { setError: setIsbnError } = isbnLookup;
+  const [seenFresh, setSeenFresh] = useState(fresh);
+  if (fresh !== seenFresh) {
+    // Yeni `fresh` değeri: aramayı sıfırla (render sırasında kendi state'ini güncellemek React'in önerdiği kalıptır).
+    setSeenFresh(fresh);
+    setQuery('');
+    setPhase('idle');
+    setResults([]);
+    setSearchedFor('');
+    setMessage('');
+    setOpenError('');
+    setOpening(null);
+    setIsbnError('');
+  }
+  useEffect(() => {
+    latestSearch.current += 1; // uçuştaki eski aramanın sonucu yok sayılır
+  }, [fresh]);
 
   const busy = phase === 'loading' || isbnLookup.searching || opening !== null;
 

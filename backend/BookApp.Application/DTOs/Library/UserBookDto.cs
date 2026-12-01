@@ -16,7 +16,14 @@ public class UserBookDto
     public string? Review { get; set; }
     public int? CurrentPage { get; set; }           // null: ilerleme girilmemiş, 0: henüz ilerlememiş
     public double? ProgressPercentage { get; set; } // null: hesaplanamıyor (toplam sayfa bilinmiyor veya ilerleme girilmemiş)
+    // Eski alan (geriye dönük uyumluluk): yalnızca GERÇEK tam başlangıç tarihi bilindiğinde dolu, kısmi/bilinmeyende null.
     public DateTime? StartedAt { get; set; }
+
+    // Başlangıç tarihi bileşenleri (hassasiyete göre): yalnızca yıl, ay+yıl, tam tarih veya hepsi null (bilinmiyor).
+    public int? StartedYear { get; set; }
+    public int? StartedMonth { get; set; }
+    public int? StartedDay { get; set; }
+
     public int? FinishedYear { get; set; }
     public int? FinishedMonth { get; set; }
     public int? FinishedDay { get; set; }
@@ -25,9 +32,9 @@ public class UserBookDto
         ? new DateOnly(FinishedYear.Value, FinishedMonth.Value, FinishedDay.Value)
         : null;
 
-    // StartedAt UTC DateTime olarak saklanır; takvim günü saat diliminden bağımsız olarak hesaplanır
-    public DateOnly? StartedDate => StartedAt.HasValue
-        ? DateValidator.ToUtcCalendarDate(StartedAt.Value)
+    // Tam başlangıç tarihi biliniyorsa hesaplanan tarih; kısmi veya bilinmiyorsa null (asla sahte gün üretilmez)
+    public DateOnly? StartedDate => (StartedYear.HasValue && StartedMonth.HasValue && StartedDay.HasValue)
+        ? new DateOnly(StartedYear.Value, StartedMonth.Value, StartedDay.Value)
         : null;
 
     public DateTime AddedAt { get; set; }

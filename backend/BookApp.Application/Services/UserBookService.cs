@@ -152,16 +152,8 @@ public class UserBookService : IUserBookService
                     targetMonth = request.FinishedDate.Month;
                     targetDay = request.FinishedDate.Day;
 
-                    // Başlangıç tarihi varsa çelişki kontrolü yap
-                    if (userBook.StartedAt.HasValue)
-                    {
-                        if (DateValidator.IsStartedAfterFinished(userBook.StartedAt.Value, targetYear, targetMonth, targetDay))
-                        {
-                            var startedStr = DateValidator.FormatCalendarDate(userBook.StartedAt.Value);
-                            var finStr = DateValidator.FormatPartialDate(targetYear, targetMonth, targetDay);
-                            throw new ArgumentException($"Bitirme tarihi ({finStr}), kitabın başlangıç tarihinden ({startedStr}) önce olamaz.");
-                        }
-                    }
+                    // Başlangıç tarihi varsa çelişki kontrolü yap (yalnızca kanıtlanabilen çelişkiler)
+                    EnsureFinishedNotBeforeStarted(userBook, targetYear, targetMonth, targetDay);
                 }
 
                 // Tüm doğrulamalar başarılı: Mutation-last
@@ -256,10 +248,11 @@ public class UserBookService : IUserBookService
                     finMonth = utcNow.Month;
                     finDay = utcNow.Day;
 
-                    // Senaryo C: StartedAt bugünden tam 1 gün ilerideyse UTC toleransı gereği bitirme günü StartedAt gününe hizalanır
-                    if (userBook.StartedAt.HasValue)
+                    // Senaryo C: başlangıç (tam tarih) bugünden tam 1 gün ilerideyse UTC toleransı gereği bitirme günü başlangıç gününe hizalanır
+                    var started = GetStarted(userBook);
+                    if (started.Year.HasValue && started.Month.HasValue && started.Day.HasValue)
                     {
-                        var startDate = DateValidator.ToUtcCalendarDate(userBook.StartedAt.Value);
+                        var startDate = new DateOnly(started.Year.Value, started.Month.Value, started.Day.Value);
                         var todayUtc = DateOnly.FromDateTime(utcNow);
                         if (startDate == todayUtc.AddDays(1))
                         {
@@ -271,15 +264,7 @@ public class UserBookService : IUserBookService
                 }
 
                 // Başlangıç tarihi varsa tutarlılık denetimi
-                if (userBook.StartedAt.HasValue)
-                {
-                    if (DateValidator.IsStartedAfterFinished(userBook.StartedAt.Value, finYear, finMonth, finDay))
-                    {
-                        var startedStr = DateValidator.FormatCalendarDate(userBook.StartedAt.Value);
-                        var finStr = DateValidator.FormatPartialDate(finYear, finMonth, finDay);
-                        throw new ArgumentException($"Bitirme tarihi ({finStr}), kitabın başlangıç tarihinden ({startedStr}) önce olamaz.");
-                    }
-                }
+                EnsureFinishedNotBeforeStarted(userBook, finYear, finMonth, finDay);
 
                 // Doğrudan Read geçişi: NotStarted/NextUp durumundan tek işlemde son sayfaya gelindiğinde,
                 // ara Reading geçişi yapılmadan doğrudan Read uygulanır. Böylece StartedAt uydurulmaz (null ise null kalır).
@@ -342,15 +327,7 @@ public class UserBookService : IUserBookService
             targetMonth = request.FinishedDate.Month;
             targetDay = request.FinishedDate.Day;
 
-            if (userBook.StartedAt.HasValue)
-            {
-                if (DateValidator.IsStartedAfterFinished(userBook.StartedAt.Value, targetYear, targetMonth, targetDay))
-                {
-                    var startedStr = DateValidator.FormatCalendarDate(userBook.StartedAt.Value);
-                    var finStr = DateValidator.FormatPartialDate(targetYear, targetMonth, targetDay);
-                    throw new ArgumentException($"Bitirme tarihi ({finStr}), kitabın başlangıç tarihinden ({startedStr}) önce olamaz.");
-                }
-            }
+            EnsureFinishedNotBeforeStarted(userBook, targetYear, targetMonth, targetDay);
         }
 
         // Mutation-last
@@ -365,8 +342,19 @@ public class UserBookService : IUserBookService
 
     public async Task<UserBookDto> UpdateStartedDateAsync(int userId, int userBookId, UpdateStartedDateRequest request)
     {
-        // 1. Validation-first: Tarih formatı ve geçerliliği
-        DateValidator.ValidateStartDate(request.StartedDate);
+        // 1. Validation-first: tam olarak biri belirtilmeli (tarih veya bilinmiyor)
+        var hasDate = request.StartedDate is not null;
+        var isUnknown = request.StartedDateUnknown == true;
+
+        if (hasDate && isUnknown)
+            throw new ArgumentException("startedDate ve startedDateUnknown aynı anda belirtilemez.");
+
+        if (!hasDate && !isUnknown)
+            throw new ArgumentException("Başlangıç tarihi (startedDate) veya bilinmiyor seçeneği (startedDateUnknown: true) belirtilmelidir.");
+
+        // Tarih formatı ve geçerliliği (yalnızca yıl, ay-yıl veya tam tarih)
+        if (hasDate)
+            DateValidator.ValidateStartDate(request.StartedDate);
 
         // 2. Kayıt arama: kullanıcıya ait olmayan kayıtlar 404
         var userBook = await _userBookRepository.GetByIdWithBookAsync(userBookId, userId);
@@ -379,18 +367,25 @@ public class UserBookService : IUserBookService
         if (userBook.Status is ReadingStatus.NotStarted or ReadingStatus.NextUp)
             throw new InvalidOperationException("Yalnızca 'Okunuyor', 'Okundu' veya 'Yarım bırakıldı' durumundaki kitaplar için başlangıç tarihi düzenlenebilir.");
 
+        // Bilinmiyor: tüm bileşenler ve eski StartedAt temizlenir
+        if (isUnknown)
+        {
+            SetStarted(userBook, null, null, null);
+            await _userBookRepository.UpdateAsync(userBook);
+            return MapToDto(userBook);
+        }
+
+        // Yalnızca BİLİNEN bileşenler yazılır; bilinmeyen gün/ay ASLA uydurulmaz
         var year = request.StartedDate!.Year!.Value;
-        var month = request.StartedDate.Month!.Value;
-        var day = request.StartedDate.Day!.Value;
+        int? month = request.StartedDate.Month;
+        int? day = request.StartedDate.Day;
 
-        var targetStartDate = new DateTime(year, month, day, 0, 0, 0, DateTimeKind.Utc);
-
-        // 4. Tutarlılık kontrolleri
+        // 4. Tutarlılık kontrolleri (yalnızca kesin kanıtlanabilen çelişkiler)
         if (userBook.Status == ReadingStatus.Read && userBook.FinishedYear.HasValue)
         {
-            if (DateValidator.IsStartedAfterFinished(targetStartDate, userBook.FinishedYear, userBook.FinishedMonth, userBook.FinishedDay))
+            if (DateValidator.IsStartedAfterFinished(year, month, day, userBook.FinishedYear, userBook.FinishedMonth, userBook.FinishedDay))
             {
-                var startedStr = DateValidator.FormatCalendarDate(targetStartDate);
+                var startedStr = DateValidator.FormatPartialDate(year, month, day);
                 var finStr = DateValidator.FormatPartialDate(userBook.FinishedYear, userBook.FinishedMonth, userBook.FinishedDay);
                 throw new ArgumentException($"Başlangıç tarihi ({startedStr}), kitabın bitirme tarihinden ({finStr}) sonra olamaz.");
             }
@@ -398,16 +393,16 @@ public class UserBookService : IUserBookService
 
         if (userBook.Status == ReadingStatus.DidNotFinish && userBook.DidNotFinishAt.HasValue)
         {
-            if (DateValidator.IsStartedAfterDidNotFinish(targetStartDate, userBook.DidNotFinishAt.Value))
+            if (DateValidator.IsStartedAfterDidNotFinish(year, month, day, userBook.DidNotFinishAt.Value))
             {
-                var startedStr = DateValidator.FormatCalendarDate(targetStartDate);
+                var startedStr = DateValidator.FormatPartialDate(year, month, day);
                 var dnfStr = DateValidator.FormatCalendarDate(userBook.DidNotFinishAt.Value);
                 throw new ArgumentException($"Başlangıç tarihi ({startedStr}), kitabın bırakılma tarihinden ({dnfStr}) sonra olamaz.");
             }
         }
 
         // 5. Mutation-last: Entity güncelleme ve kaydetme
-        userBook.StartedAt = targetStartDate;
+        SetStarted(userBook, year, month, day);
         await _userBookRepository.UpdateAsync(userBook);
 
         return MapToDto(userBook);
@@ -585,7 +580,7 @@ public class UserBookService : IUserBookService
             case ReadingStatus.NextUp:
                 // Henüz başlanmamış / sıradaki kitabın başlangıç tarihi olmaz: her kaynak durumdan temizlenir.
                 // Kitap sonradan tekrar Reading olursa eski tarih geri gelmez, yeni başlangıç atanır.
-                userBook.StartedAt = null;
+                SetStarted(userBook, null, null, null);
 
                 // 7.4: Okunmuş bir kitap tekrar okunacak listesine dönüyorsa eski "tamamlandı" sayfası kalmaz.
                 // Diğer kaynak durumlarda (Reading, DidNotFinish) gerçek ilerleme korunur.
@@ -596,8 +591,8 @@ public class UserBookService : IUserBookService
                 // Sadece gerçek bir başlangıçta (NotStarted/NextUp -> Reading) ve tarih boşsa atanır.
                 // Read/DidNotFinish -> Reading'de sistem bilinmeyen bir başlangıç tarihi uydurmaz:
                 // StartedAt boşsa boş kalır, doluysa korunur. Reading -> Reading'de hiç dokunulmaz.
-                if (previousStatus is ReadingStatus.NotStarted or ReadingStatus.NextUp)
-                    userBook.StartedAt ??= now;
+                if (previousStatus is ReadingStatus.NotStarted or ReadingStatus.NextUp && !GetStarted(userBook).Year.HasValue)
+                    SetStarted(userBook, now.Year, now.Month, now.Day, now);
 
                 // 7.4: Okunmuş kitap yeniden okunmaya başlıyorsa sayfa ilerlemesi 0'dan başlar.
                 // (DidNotFinish -> Reading'de kullanıcı kaldığı yerden devam eder, sayfa korunur.)
@@ -628,7 +623,55 @@ public class UserBookService : IUserBookService
         }
     }
 
-    private static UserBookDto MapToDto(UserBook userBook) => new()
+    // Başlangıç tarihi bileşenleri. Tek doğruluk kaynağı StartedYear/Month/Day'dir. Eski bir satırda yalnızca
+    // StartedAt doluysa (bileşenler yazılmamışsa) UTC takvim gününe göre TAM tarih sayılır; ikisi de boşsa bilinmiyor.
+    private readonly record struct StartedParts(int? Year, int? Month, int? Day);
+
+    private static StartedParts GetStarted(UserBook userBook)
+    {
+        if (userBook.StartedYear.HasValue)
+            return new StartedParts(userBook.StartedYear, userBook.StartedMonth, userBook.StartedDay);
+
+        if (userBook.StartedAt.HasValue)
+        {
+            var date = DateValidator.ToUtcCalendarDate(userBook.StartedAt.Value);
+            return new StartedParts(date.Year, date.Month, date.Day);
+        }
+
+        return default;
+    }
+
+    // Başlangıç tarihinin tek yazım noktası (çift yazım): bileşenler yazılır; eski StartedAt YALNIZCA tam tarih
+    // (yıl+ay+gün) bilindiğinde dolu olur, kısmi/bilinmeyen tarihte null olur (yapay tarih yok).
+    private static void SetStarted(UserBook userBook, int? year, int? month, int? day, DateTime? exactAt = null)
+    {
+        userBook.StartedYear = year;
+        userBook.StartedMonth = month;
+        userBook.StartedDay = day;
+
+        userBook.StartedAt = year.HasValue && month.HasValue && day.HasValue
+            ? exactAt ?? new DateTime(year.Value, month.Value, day.Value, 0, 0, 0, DateTimeKind.Utc)
+            : null;
+    }
+
+    // Bitirme tarihi başlangıçtan önce olamaz; karşılaştırma iki tarihin BİLİNEN ortak hassasiyetinde yapılır.
+    private static void EnsureFinishedNotBeforeStarted(UserBook userBook, int? finYear, int? finMonth, int? finDay)
+    {
+        var started = GetStarted(userBook);
+        if (!started.Year.HasValue)
+            return;
+
+        if (DateValidator.IsStartedAfterFinished(started.Year.Value, started.Month, started.Day, finYear, finMonth, finDay))
+        {
+            var startedStr = DateValidator.FormatPartialDate(started.Year, started.Month, started.Day);
+            var finStr = DateValidator.FormatPartialDate(finYear, finMonth, finDay);
+            throw new ArgumentException($"Bitirme tarihi ({finStr}), kitabın başlangıç tarihinden ({startedStr}) önce olamaz.");
+        }
+    }
+
+    private static UserBookDto MapToDto(UserBook userBook) => MapToDto(userBook, GetStarted(userBook));
+
+    private static UserBookDto MapToDto(UserBook userBook, StartedParts started) => new()
     {
         Id = userBook.Id,
         BookId = userBook.BookId,
@@ -643,6 +686,9 @@ public class UserBookService : IUserBookService
         PageCount = userBook.PageCount,
         ProgressPercentage = CalculateProgressPercentage(userBook),
         StartedAt = userBook.StartedAt,
+        StartedYear = started.Year,
+        StartedMonth = started.Month,
+        StartedDay = started.Day,
         FinishedYear = userBook.FinishedYear,
         FinishedMonth = userBook.FinishedMonth,
         FinishedDay = userBook.FinishedDay,

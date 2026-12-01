@@ -28,17 +28,71 @@ public class DateValidatorStartDateTests
     }
 
     [Fact]
-    public void ValidateStartDate_OnlyYear_ThrowsArgumentException()
+    public void ValidateStartDate_OnlyYear_IsValid()
     {
-        var ex = Assert.Throws<ArgumentException>(() => DateValidator.ValidateStartDate(new CompletionDateDto { Year = 2023 }));
-        Assert.Equal("Başlangıç tarihi tam tarih olmalıdır (yıl, ay ve gün zorunludur).", ex.Message);
+        DateValidator.ValidateStartDate(new CompletionDateDto { Year = 2023 });
     }
 
     [Fact]
-    public void ValidateStartDate_YearAndMonthWithoutDay_ThrowsArgumentException()
+    public void ValidateStartDate_YearAndMonthWithoutDay_IsValid()
     {
-        var ex = Assert.Throws<ArgumentException>(() => DateValidator.ValidateStartDate(new CompletionDateDto { Year = 2023, Month = 5 }));
-        Assert.Equal("Başlangıç tarihi tam tarih olmalıdır (yıl, ay ve gün zorunludur).", ex.Message);
+        DateValidator.ValidateStartDate(new CompletionDateDto { Year = 2023, Month = 5 });
+    }
+
+    [Fact]
+    public void ValidateStartDate_DayWithoutMonth_ThrowsArgumentException()
+    {
+        var ex = Assert.Throws<ArgumentException>(() => DateValidator.ValidateStartDate(new CompletionDateDto { Year = 2023, Day = 5 }));
+        Assert.Equal("Başlangıç tarihinde gün belirtildiğinde ay da belirtilmelidir.", ex.Message);
+    }
+
+    [Fact]
+    public void ValidateStartDate_FutureYearOnly_ThrowsArgumentException()
+    {
+        var year = DateTime.UtcNow.Year + 1;
+        var ex = Assert.Throws<ArgumentException>(() => DateValidator.ValidateStartDate(new CompletionDateDto { Year = year }));
+        Assert.Contains("Gelecekteki bir yıl", ex.Message);
+    }
+
+    [Fact]
+    public void ValidateStartDate_FutureMonthYear_ThrowsArgumentException()
+    {
+        var next = DateTime.UtcNow.Date.AddMonths(2);
+        var ex = Assert.Throws<ArgumentException>(() => DateValidator.ValidateStartDate(new CompletionDateDto { Year = next.Year, Month = next.Month }));
+        Assert.Equal("Gelecekteki bir ay/yıl başlangıç tarihi olarak girilemez.", ex.Message);
+    }
+
+    [Fact]
+    public void IsStartedAfterFinished_Partial_OnlyProvableConflictsRejected()
+    {
+        // Başlangıç 2024, bitiş 2023 -> kesin çelişki
+        Assert.True(DateValidator.IsStartedAfterFinished(2024, null, null, 2023, null, null));
+        Assert.True(DateValidator.IsStartedAfterFinished(2024, null, null, 2023, 5, 10));
+
+        // Başlangıç 2023, bitiş Mayıs 2023 -> tek başına çelişki değil
+        Assert.False(DateValidator.IsStartedAfterFinished(2023, null, null, 2023, 5, null));
+        Assert.False(DateValidator.IsStartedAfterFinished(2023, null, null, 2023, 5, 10));
+
+        // Başlangıç Haziran 2023, bitiş Mayıs 2023 -> kesin çelişki
+        Assert.True(DateValidator.IsStartedAfterFinished(2023, 6, null, 2023, 5, null));
+        // Başlangıç Mayıs 2023, bitiş 10 Mayıs 2023 -> ortak hassasiyette (ay) eşit, çelişki değil
+        Assert.False(DateValidator.IsStartedAfterFinished(2023, 5, null, 2023, 5, 10));
+        // Tam tarihlerde gün karşılaştırılır
+        Assert.True(DateValidator.IsStartedAfterFinished(2023, 5, 15, 2023, 5, 14));
+        Assert.False(DateValidator.IsStartedAfterFinished(2023, 5, 15, 2023, 5, 15));
+    }
+
+    [Fact]
+    public void IsStartedAfterDidNotFinish_Partial_CommonPrecision()
+    {
+        var dnf = new DateTime(2024, 4, 10, 0, 0, 0, DateTimeKind.Utc);
+
+        Assert.False(DateValidator.IsStartedAfterDidNotFinish(2024, null, null, dnf));
+        Assert.False(DateValidator.IsStartedAfterDidNotFinish(2024, 4, null, dnf));
+        Assert.True(DateValidator.IsStartedAfterDidNotFinish(2024, 5, null, dnf));
+        Assert.True(DateValidator.IsStartedAfterDidNotFinish(2025, null, null, dnf));
+        Assert.False(DateValidator.IsStartedAfterDidNotFinish(2024, 4, 11, dnf));
+        Assert.True(DateValidator.IsStartedAfterDidNotFinish(2024, 4, 12, dnf));
     }
 
     [Fact]
