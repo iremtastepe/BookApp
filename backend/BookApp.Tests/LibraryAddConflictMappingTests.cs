@@ -30,6 +30,10 @@ public class LibraryAddConflictMappingTests
             int userId, LibraryQuery query)
             => throw new NotSupportedException();
 
+        public Task<UserBookDto> GetByIdAsync(
+            int userId, int userBookId)
+            => throw new NotSupportedException();
+
         public Task<UserBookDto> UpdateStatusAsync(
             int userId, int userBookId, UpdateUserBookStatusRequest request)
             => throw new NotSupportedException();

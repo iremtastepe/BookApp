@@ -149,7 +149,7 @@ public class LibraryStatusTransitionEndpointTests : IClassFixture<CustomWebAppli
     // ---------- 7.4: sayfa sayısı / CurrentPage / durum tutarlılığı ----------
 
     [Fact]
-    public async Task ReadToReading_ResetsPageToZero_KeepsStartedAt_ClearsFavorite_AndFinishedDate()
+    public async Task ReadToReading_ResetsPageToZero_KeepsStartedAt_KeepsFavorite_ClearsFinishedDate()
     {
         var client = await CreateAuthorizedClientAsync("user_pagereset@test.com", "Password123!");
         var userBook = await AddBookToLibraryAsync(client, "PageReset Book");
@@ -174,7 +174,7 @@ public class LibraryStatusTransitionEndpointTests : IClassFixture<CustomWebAppli
         var favorite = await client.PutAsJsonAsync($"/api/library/{userBook.Id}/favorite", new SetFavoriteRequest { IsFavorite = true });
         Assert.Equal(HttpStatusCode.OK, favorite.StatusCode);
 
-        // Read -> Reading: K2 gereği sayfa 0, başlangıç tarihi aynı, favori ve bitiş tarihi silinir
+        // Read -> Reading: K2 gereği sayfa 0, başlangıç tarihi aynı, bitiş tarihi silinir, favori saklanır
         var reading = await client.PutAsJsonAsync($"/api/library/{userBook.Id}/status", new UpdateUserBookStatusRequest { Status = ReadingStatus.Reading });
         Assert.Equal(HttpStatusCode.OK, reading.StatusCode);
         var readingBody = await reading.Content.ReadFromJsonAsync<UserBookDto>();
@@ -182,7 +182,7 @@ public class LibraryStatusTransitionEndpointTests : IClassFixture<CustomWebAppli
         Assert.Equal(0, readingBody.CurrentPage);
         Assert.Equal(originalStart, readingBody.StartedAt);
         Assert.Null(readingBody.FinishedYear);
-        Assert.False(readingBody.IsFavorite);
+        Assert.True(readingBody.IsFavorite);
     }
 
     [Fact]

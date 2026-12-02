@@ -118,12 +118,12 @@ public partial class ReadingGoalsAndDatesTests
         Assert.Equal(0, record.CurrentPage);
         Assert.Equal(0d, result.ProgressPercentage);
 
-        // 7.3 kuralları: başlangıç tarihi korunur, bitiş tarihi ve favori silinir, puan/yorum korunur
+        // 7.3 kuralları: başlangıç tarihi korunur, bitiş tarihi silinir, favori/puan/yorum korunur
         Assert.Equal(originalStart, record.StartedAt);
         Assert.Null(record.FinishedYear);
         Assert.Null(record.FinishedMonth);
         Assert.Null(record.FinishedDay);
-        Assert.False(record.IsFavorite);
+        Assert.True(record.IsFavorite);
         Assert.Equal(OriginalRating, record.Rating);
         Assert.Equal(OriginalReview, record.Review);
     }
@@ -173,7 +173,7 @@ public partial class ReadingGoalsAndDatesTests
         // 7.3 kuralları aynen geçerli
         Assert.Null(record.StartedAt);
         Assert.Null(record.FinishedYear);
-        Assert.False(record.IsFavorite);
+        Assert.True(record.IsFavorite);
         Assert.Equal(OriginalRating, record.Rating);
         Assert.Equal(OriginalReview, record.Review);
     }
@@ -192,7 +192,7 @@ public partial class ReadingGoalsAndDatesTests
         Assert.NotNull(record.DidNotFinishAt);
         Assert.Equal(originalStart, record.StartedAt);
         Assert.Null(record.FinishedYear);
-        Assert.False(record.IsFavorite);
+        Assert.True(record.IsFavorite);
         Assert.Equal(OriginalRating, record.Rating);
         Assert.Equal(OriginalReview, record.Review);
     }

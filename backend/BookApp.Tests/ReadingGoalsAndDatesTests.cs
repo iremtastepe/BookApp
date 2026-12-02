@@ -494,7 +494,7 @@ public partial class ReadingGoalsAndDatesTests
         Assert.Null(result.FinishedMonth);
         Assert.Null(result.FinishedDay);
         Assert.Null(result.FinishedDate);
-        Assert.False(result.IsFavorite);
+        Assert.True(result.IsFavorite); // favori silinmez, yalnizca Read disinda pasiftir
     }
 
     [Fact]
@@ -890,12 +890,10 @@ public partial class ReadingGoalsAndDatesTests
         Assert.Equal(OriginalRating, record.Rating);
     }
 
-    [Theory]
-    [InlineData(ReadingStatus.Read)]
-    [InlineData(ReadingStatus.DidNotFinish)]
-    public async Task UpdateReviewAndRating_ReadOrDidNotFinish_ShouldBeAllowed(ReadingStatus status)
+    [Fact]
+    public async Task UpdateReviewAndRating_Read_ShouldBeAllowed()
     {
-        var (service, record) = CreateServiceWithBook(status);
+        var (service, record) = CreateServiceWithBook(ReadingStatus.Read);
 
         var result = await service.UpdateReviewAndRatingAsync(1, 1, new UpdateReviewAndRatingRequest { Rating = 2m });
 
@@ -907,6 +905,7 @@ public partial class ReadingGoalsAndDatesTests
     [InlineData(ReadingStatus.NotStarted)]
     [InlineData(ReadingStatus.Reading)]
     [InlineData(ReadingStatus.NextUp)]
+    [InlineData(ReadingStatus.DidNotFinish)]
     public async Task UpdateReviewAndRating_OtherStatuses_ShouldThrowInvalidOperation_AndKeepData(ReadingStatus status)
     {
         var (service, record) = CreateServiceWithBook(status);

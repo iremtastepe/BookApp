@@ -66,9 +66,8 @@ public class StatisticsRepository : IStatisticsRepository
             .ToDictionaryAsync(x => x.Status, x => x.Count);
 
     public Task<int> GetFavoriteCountAsync(int userId)
-        => _context.UserBooks
-            .AsNoTracking()
-            .CountAsync(ub => ub.UserId == userId && ub.IsFavorite);
+        => ReadBooks(userId)
+            .CountAsync(ub => ub.IsFavorite);
 
     public Task<int> GetReadCountAsync(int userId, int? year = null, int? month = null)
         => ReadBooks(userId, year, month).CountAsync();

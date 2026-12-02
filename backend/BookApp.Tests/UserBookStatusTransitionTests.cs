@@ -77,12 +77,11 @@ public partial class ReadingGoalsAndDatesTests
 
         Assert.Equal(ReadingStatus.Reading, record.Status);
         Assert.Null(record.StartedAt);
-        // Reading'e geçişte bitiş/bırakma bilgileri ve favori temizlenir
+        // Reading'e geçişte bitiş/bırakma bilgileri temizlenir
         Assert.Null(record.FinishedYear);
         Assert.Null(record.FinishedMonth);
         Assert.Null(record.FinishedDay);
         Assert.Null(record.DidNotFinishAt);
-        Assert.False(record.IsFavorite);
     }
 
     [Theory]
@@ -140,7 +139,7 @@ public partial class ReadingGoalsAndDatesTests
     [InlineData(ReadingStatus.Read, ReadingStatus.NextUp, 0)]
     [InlineData(ReadingStatus.DidNotFinish, ReadingStatus.NotStarted, 40)]
     [InlineData(ReadingStatus.DidNotFinish, ReadingStatus.NextUp, 40)]
-    public async Task Transition_ToNotStartedOrNextUp_ClearsDatesAndFavorite_KeepsRatingReview_AndAppliesPageRule(ReadingStatus from, ReadingStatus to, int expectedPage)
+    public async Task Transition_ToNotStartedOrNextUp_ClearsDates_KeepsFavoriteRatingReview_AndAppliesPageRule(ReadingStatus from, ReadingStatus to, int expectedPage)
     {
         var (service, record) = CreateTransitionBook(from);
         record.IsFavorite = true;
@@ -153,7 +152,7 @@ public partial class ReadingGoalsAndDatesTests
         Assert.Null(record.FinishedMonth);
         Assert.Null(record.FinishedDay);
         Assert.Null(record.DidNotFinishAt);
-        Assert.False(record.IsFavorite);
+        Assert.True(record.IsFavorite);
         // K4: puan ve yorum korunur
         Assert.Equal(OriginalRating, record.Rating);
         Assert.Equal(OriginalReview, record.Review);
@@ -188,7 +187,7 @@ public partial class ReadingGoalsAndDatesTests
     }
 
     [Fact]
-    public async Task Transition_ReadToDidNotFinish_ClearsFinishedDateAndFavorite_KeepsStartedAtRatingReview()
+    public async Task Transition_ReadToDidNotFinish_ClearsFinishedDate_KeepsStartedAtFavoriteRatingReview()
     {
         var (service, record) = CreateTransitionBook(ReadingStatus.Read);
         var originalStart = record.StartedAt;
@@ -199,7 +198,7 @@ public partial class ReadingGoalsAndDatesTests
         Assert.Null(record.FinishedYear);
         Assert.Null(record.FinishedMonth);
         Assert.Null(record.FinishedDay);
-        Assert.False(record.IsFavorite);
+        Assert.True(record.IsFavorite);
         Assert.NotNull(record.DidNotFinishAt);
         Assert.Equal(originalStart, record.StartedAt);
         Assert.Equal(OriginalRating, record.Rating);
@@ -225,19 +224,19 @@ public partial class ReadingGoalsAndDatesTests
     // ---------- K3 / K4: favori, puan, yorum ----------
 
     [Fact]
-    public async Task Transition_LeavingRead_ClearsFavorite_AndReturningToReadDoesNotRestoreIt()
+    public async Task Transition_LeavingReadAndReturning_KeepsFavoriteRatingReview()
     {
         var (service, record) = CreateTransitionBook(ReadingStatus.Read);
         Assert.True(record.IsFavorite);
 
         await service.UpdateStatusAsync(1, 1, TrStatus(ReadingStatus.Reading));
-        Assert.False(record.IsFavorite);
+        Assert.True(record.IsFavorite);
 
         await service.UpdateStatusAsync(1, 1, TrRead(2024, 7, 1));
 
         Assert.Equal(ReadingStatus.Read, record.Status);
-        Assert.False(record.IsFavorite);
-        // Puan ve yorum tüm zincir boyunca korunur
+        Assert.True(record.IsFavorite);
+        // Favori, puan ve yorum tüm zincir boyunca korunur
         Assert.Equal(OriginalRating, record.Rating);
         Assert.Equal(OriginalReview, record.Review);
     }

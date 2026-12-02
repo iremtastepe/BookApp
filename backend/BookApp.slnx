@@ -3,4 +3,5 @@
   <Project Path="BookApp.Application/BookApp.Application.csproj" />
   <Project Path="BookApp.Domain/BookApp.Domain.csproj" />
   <Project Path="BookApp.Infrastructure/BookApp.Infrastructure.csproj" />
+  <Project Path="BookApp.Tests/BookApp.Tests.csproj" />
 </Solution>

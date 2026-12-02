@@ -75,6 +75,16 @@ public class UserBookService : IUserBookService
         };
     }
 
+    // Salt okuma: arsivli kayit da doner. Baskasinin kaydi "yok" sayilir (404).
+    public async Task<UserBookDto> GetByIdAsync(int userId, int userBookId)
+    {
+        var userBook = await _userBookRepository.GetByIdWithBookAsync(userBookId, userId);
+        if (userBook is null)
+            throw new KeyNotFoundException("Kitaplık kaydı bulunamadı.");
+
+        return MapToDto(userBook);
+    }
+
     public async Task<UserBookDto> UpdateStatusAsync(int userId, int userBookId, UpdateUserBookStatusRequest request)
     {
         if (!Enum.IsDefined(request.Status))
@@ -432,8 +442,8 @@ public class UserBookService : IUserBookService
 
         EnsureNotArchived(userBook);
 
-        if (userBook.Status is not (ReadingStatus.Read or ReadingStatus.DidNotFinish))
-            throw new InvalidOperationException("Yalnızca 'Okundu' veya 'Yarım Bırakıldı' durumundaki kitaplara puan veya yorum eklenebilir.");
+        if (userBook.Status != ReadingStatus.Read)
+            throw new InvalidOperationException("Yalnızca 'Okundu' (Read) durumundaki kitaplara puan veya yorum eklenebilir.");
 
         if (hasRating)
             userBook.Rating = request.Rating;
@@ -454,8 +464,10 @@ public class UserBookService : IUserBookService
 
         EnsureNotArchived(userBook);
 
-        if (request.IsFavorite && userBook.Status != ReadingStatus.Read)
-            throw new InvalidOperationException("Yalnızca 'Okundu' (Read) durumundaki kitaplar favorilere eklenebilir.");
+        // Okundu disinda favori ne eklenebilir ne kaldirilabilir: saklanan deger kitap tekrar okundu
+        // oldugunda aynen geri gorunsun.
+        if (userBook.Status != ReadingStatus.Read)
+            throw new InvalidOperationException("Favori yalnızca 'Okundu' (Read) durumundaki kitaplarda değiştirilebilir.");
 
         userBook.IsFavorite = request.IsFavorite;
 
@@ -558,20 +570,20 @@ public class UserBookService : IUserBookService
 
         userBook.Status = newStatus;
 
-        // Bitirme tarihi ve favori sadece "Read" durumuna aittir: kitap Read değilse ikisi de temizlenir
+        // Bitirme tarihi sadece "Read" durumuna aittir: kitap Read değilse temizlenir
         if (newStatus != ReadingStatus.Read)
         {
             userBook.FinishedYear = null;
             userBook.FinishedMonth = null;
             userBook.FinishedDay = null;
-            userBook.IsFavorite = false;
         }
 
         // Yarım bırakma tarihi sadece "DidNotFinish" durumuna aittir
         if (newStatus != ReadingStatus.DidNotFinish)
             userBook.DidNotFinishAt = null;
 
-        // Puan ve yorum hiçbir durum geçişinde silinmez (kullanıcı verisi korunur).
+        // Favori, puan ve yorum hiçbir durum geçişinde silinmez (kullanıcı verisi korunur);
+        // yalnızca "Read" durumunda kullanılabilir ve gösterilir.
         // "??=" -> "null ise ata, doluysa dokunma": tarihler gereksiz yere yeniden yazılmaz
         var now = DateTime.UtcNow;
         switch (newStatus)

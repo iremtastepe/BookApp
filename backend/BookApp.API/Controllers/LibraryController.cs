@@ -55,6 +55,24 @@ public class LibraryController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Kullanıcının tek bir kitaplık kaydı. Arşivdeki kayıt da okunabilir; başkasının kaydı 404 döner.
+    /// GET /api/Library/5
+    /// </summary>
+    [HttpGet("{id}")]
+    public async Task<ActionResult<UserBookDto>> GetById(int id)
+    {
+        try
+        {
+            var result = await _userBookService.GetByIdAsync(GetUserId(), id);
+            return Ok(result);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
     [HttpPut("{id}/status")]
     public async Task<ActionResult<UserBookDto>> UpdateStatus(int id, UpdateUserBookStatusRequest request)
     {

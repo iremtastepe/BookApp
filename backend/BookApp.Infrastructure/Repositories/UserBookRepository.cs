@@ -2,6 +2,7 @@ using BookApp.Application.DTOs.Library;
 using BookApp.Application.Exceptions;
 using BookApp.Application.Interfaces;
 using BookApp.Domain.Entities;
+using BookApp.Domain.Enums;
 using BookApp.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -90,7 +91,8 @@ public class UserBookRepository : IUserBookRepository
         if (query.IsFavorite.HasValue)
         {
             var isFavorite = query.IsFavorite.Value;
-            userBooks = userBooks.Where(ub => ub.IsFavorite == isFavorite);
+            // Favori yalnızca "Read" durumunda geçerlidir; başka durumda saklanan işaret favori sayılmaz.
+            userBooks = userBooks.Where(ub => (ub.IsFavorite && ub.Status == ReadingStatus.Read) == isFavorite);
         }
 
         // 7.1: Arşiv filtresi. Varsayılan (Archived = false) yalnızca aktif kitaplığı, true ise yalnızca arşivi getirir.
@@ -116,9 +118,12 @@ public class UserBookRepository : IUserBookRepository
             // PostgreSQL'de NULL'lar artan sıralamada sonda, azalanda başta gelir.
             // Puansız kitapların her iki yönde de sonda kalması için önce "puanı boş mu?" diye sıralarız
             // (false < true olduğu için puanı olanlar öne geçer), sonra puana göre.
+            // Puan da yalnızca "Read" durumunda geçerlidir: diğer kitaplar puansız gibi sıralanır.
             LibrarySortBy.Rating => isDesc
-                ? userBooks.OrderBy(ub => ub.Rating == null).ThenByDescending(ub => ub.Rating)
-                : userBooks.OrderBy(ub => ub.Rating == null).ThenBy(ub => ub.Rating),
+                ? userBooks.OrderBy(ub => ub.Status != ReadingStatus.Read || ub.Rating == null)
+                    .ThenByDescending(ub => ub.Status == ReadingStatus.Read ? ub.Rating : null)
+                : userBooks.OrderBy(ub => ub.Status != ReadingStatus.Read || ub.Rating == null)
+                    .ThenBy(ub => ub.Status == ReadingStatus.Read ? ub.Rating : null),
 
             _ => isDesc
                 ? userBooks.OrderByDescending(ub => ub.AddedAt)
