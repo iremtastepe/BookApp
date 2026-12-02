@@ -2,7 +2,7 @@ import { SymbolView, SymbolViewProps } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AddableStatus, ReadingStatus, readingStatusLabels } from '../api/types';
-import { colors, fonts } from '../theme/colors';
+import { colors, fonts, statusColors } from '../theme/colors';
 
 export type StatusOption = {
   status: AddableStatus;
@@ -15,38 +15,46 @@ export type StatusOption = {
   accent: string;
 };
 
-// Kitap eklerken seçilebilen dört durum. "Sıradaki Kitabım" backend'de NextUp'a karşılık gelir.
-// NotStarted ("Okumadım": henüz başlanmamış) ayrı bir durum olarak korunur; bu ekranda seçenek olarak sunulmaz.
+// Beş okuma durumu; ekranda üç + iki düzeninde gösterilir. Hem kitap eklemede hem kitap yönetiminde kullanılır.
 export const statusOptions: StatusOption[] = [
   {
-    status: ReadingStatus.Read,
-    label: 'Okudum',
-    description: 'Kitabı bitirdim',
-    icon: { ios: 'checkmark.seal', android: 'verified', web: 'verified' },
-    accent: colors.secondary,
+    status: ReadingStatus.NotStarted,
+    label: 'Okumadım',
+    description: 'Henüz okumadım',
+    icon: { ios: 'books.vertical', android: 'shelves', web: 'shelves' },
+    accent: statusColors[ReadingStatus.NotStarted],
   },
   {
     status: ReadingStatus.Reading,
     label: 'Okuyorum',
     description: 'Şu an okuyorum',
     icon: { ios: 'book', android: 'menu_book', web: 'menu_book' },
-    accent: colors.primary,
+    accent: statusColors[ReadingStatus.Reading],
   },
   {
     status: ReadingStatus.NextUp,
-    label: 'Sıradaki Kitabım',
-    description: 'Okumak için sıradaki kitabım',
+    label: 'Sıradakiler',
+    description: 'Okumak için sıraya aldım',
     icon: { ios: 'bookmark', android: 'bookmark', web: 'bookmark' },
-    accent: '#8A6A2F',
+    accent: statusColors[ReadingStatus.NextUp],
+  },
+  {
+    status: ReadingStatus.Read,
+    label: 'Okuduklarım',
+    description: 'Kitabı bitirdim',
+    icon: { ios: 'checkmark.seal', android: 'verified', web: 'verified' },
+    accent: statusColors[ReadingStatus.Read],
   },
   {
     status: ReadingStatus.DidNotFinish,
-    label: 'Yarım Bıraktım',
+    label: 'Yarım Bıraktıklarım',
     description: 'Başladım ama yarıda bıraktım',
     icon: { ios: 'pause.circle', android: 'pause_circle', web: 'pause_circle' },
-    accent: '#5B6B7A',
+    accent: statusColors[ReadingStatus.DidNotFinish],
   },
 ];
+
+const ROWS = [statusOptions.slice(0, 3), statusOptions.slice(3)];
 
 export const statusOption = (status: AddableStatus): StatusOption | undefined =>
   statusOptions.find((option) => option.status === status);
@@ -61,42 +69,47 @@ type Props = {
   disabled?: boolean;
 };
 
-// Okuma durumu seçici: dört EŞİT kutu tek satırda (üstte simge, altta ad). Hiçbiri varsayılan seçili değildir;
-// seçilmeyenler nötr (beyaz), seçilen kendi rengiyle dolu ve beyaz yazılıdır.
+// Okuma durumu seçici: üstte üç, altta iki kutu (üstte simge, altta ad). Seçilmeyenler nötr (beyaz),
+// seçilen kendi rengiyle dolu ve beyaz yazılıdır.
 export function StatusCards({ value, onChange, disabled = false }: Props) {
   return (
-    <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Okuma durumu">
-      {statusOptions.map((option) => {
-        const selected = option.status === value;
-        return (
-          <Pressable
-            key={option.status}
-            onPress={() => onChange(option.status)}
-            disabled={disabled}
-            accessibilityRole="radio"
-            accessibilityLabel={option.label}
-            accessibilityHint={option.description}
-            accessibilityState={{ selected, disabled }}
-            style={({ pressed }) => [
-              styles.tile,
-              selected && { backgroundColor: option.accent, borderColor: option.accent },
-              disabled && !selected && styles.disabled,
-              pressed && !disabled && styles.pressed,
-            ]}>
-            <View style={[styles.iconCircle, selected && styles.iconCircleSelected]}>
-              <SymbolView name={option.icon} size={22} tintColor={selected ? colors.surface : option.accent} />
-            </View>
-            <Text style={[styles.label, selected && styles.labelSelected]} numberOfLines={2}>
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+    <View style={styles.rows} accessibilityRole="radiogroup" accessibilityLabel="Okuma durumu">
+      {ROWS.map((row) => (
+        <View key={row[0].status} style={styles.row}>
+          {row.map((option) => {
+            const selected = option.status === value;
+            return (
+              <Pressable
+                key={option.status}
+                onPress={() => onChange(option.status)}
+                disabled={disabled}
+                accessibilityRole="radio"
+                accessibilityLabel={option.label}
+                accessibilityHint={option.description}
+                accessibilityState={{ selected, disabled }}
+                style={({ pressed }) => [
+                  styles.tile,
+                  selected && { backgroundColor: option.accent, borderColor: option.accent },
+                  disabled && !selected && styles.disabled,
+                  pressed && !disabled && styles.pressed,
+                ]}>
+                <View style={[styles.iconCircle, selected && styles.iconCircleSelected]}>
+                  <SymbolView name={option.icon} size={22} tintColor={selected ? colors.surface : option.accent} />
+                </View>
+                <Text style={[styles.label, selected && styles.labelSelected]} numberOfLines={2}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  rows: { gap: 8 },
   row: { flexDirection: 'row', gap: 8 },
   tile: {
     flex: 1,

@@ -38,6 +38,7 @@ function RootNavigator() {
         <Stack.Screen name="add-book" />
         <Stack.Screen name="scan-isbn" />
         <Stack.Screen name="book-details" />
+        <Stack.Screen name="library-book" />
       </Stack.Protected>
     </Stack>
   );

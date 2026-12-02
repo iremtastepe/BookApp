@@ -32,7 +32,7 @@ type Icon = SymbolViewProps['name'];
 const bookIcon: Icon = { ios: 'book', android: 'menu_book', web: 'menu_book' };
 
 // Üstteki üç istatistik kartı. Değerler GET /api/Statistics/overview yanıtından hesaplanır.
-// "Okunacak" = henüz başlanmamış (NotStarted) + sıradaki (NextUp) kitaplar.
+// "Okumadım" = henüz başlanmamış (NotStarted) + sıradaki (NextUp) kitaplar.
 const statCards: { label: string; icon: Icon; color: string; value: (o: OverviewStatisticsDto) => number }[] = [
   { label: 'Toplam Kitap', icon: bookIcon, color: colors.primary, value: (o) => o.totalBooks },
   {
@@ -42,7 +42,7 @@ const statCards: { label: string; icon: Icon; color: string; value: (o: Overview
     value: (o) => countByStatus(o, ReadingStatus.Read),
   },
   {
-    label: 'Okunacak',
+    label: 'Okumadım',
     icon: { ios: 'bookmark', android: 'bookmark', web: 'bookmark' },
     color: colors.primary,
     value: toReadCount,
@@ -97,12 +97,16 @@ const actions: { label: string; icon: Icon; color: string; route?: '/add-book' |
 
 const soon = (title: string) => Alert.alert(title, 'Bu özellik yakında.');
 
-function SectionHeader({ icon, title, action }: { icon: Icon; title: string; action: string }) {
+// "Tümünü Gör": kitaplığı Okuyorum rafıyla açar. `at` her dokunuşta değişir (ekran seçimi yeniden uygular).
+const openReadingShelf = () =>
+  router.navigate({ pathname: '/library', params: { status: 'reading', at: String(Date.now()) } });
+
+function SectionHeader({ icon, title, action, onPress }: { icon: Icon; title: string; action: string; onPress?: () => void }) {
   return (
     <View style={styles.sectionHeader}>
       <SymbolView name={icon} size={22} tintColor={colors.primary} />
       <Text style={styles.heading} numberOfLines={1} adjustsFontSizeToFit>{title}</Text>
-      <Pressable onPress={() => soon(action)} hitSlop={10}>
+      <Pressable onPress={onPress ?? (() => soon(action))} hitSlop={10}>
         <Text style={styles.action}>{action} →</Text>
       </Pressable>
     </View>
@@ -173,7 +177,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.section}>
-          <SectionHeader icon={bookIcon} title="Şu Anda Okuduklarım" action="Tümünü Gör" />
+          <SectionHeader icon={bookIcon} title="Şu Anda Okuduklarım" action="Tümünü Gör" onPress={openReadingShelf} />
           {reading.loading && reading.data === null && <ActivityIndicator color={colors.primary} />}
 
           {reading.data !== null && reading.data.items.length === 0 && (

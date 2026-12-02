@@ -57,7 +57,7 @@ const formatRating = (rating: number) => String(rating).replace('.', ',');
 // Ortak kitap detay / ekleme ekranı. Kitap Ekle (arama) ve ISBN Tara (barkod) akışlarının ikisi de buraya gelir:
 // /book-details?bookId=<katalog id>.
 //
-// Akış: kullanıcı kitabı görür -> okuma durumunu KENDİSİ seçer (hiçbiri varsayılan seçili değildir; seçmeden ekleyemez)
+// Akış: kullanıcı kitabı görür -> okuma durumu "Okumadım" seçili gelir, isterse değiştirir
 // -> yalnızca o duruma ait alanlar açılır (tarihler; Okudum'da puan/yorum) -> kitaplığına ekler.
 export default function BookDetailsScreen() {
   const { bookId } = useLocalSearchParams<{ bookId?: string }>();
@@ -80,12 +80,12 @@ export default function BookDetailsScreen() {
   const load = useLoad(loadBook);
   const book = load.data;
 
-  // Okuma durumu: null = henüz seçilmedi (ekran açılışında hiçbiri seçili değildir).
-  const [status, setStatus] = useState<AddableStatus | null>(null);
+  // Okuma durumu: varsayılan "Okumadım".
+  const [status, setStatus] = useState<AddableStatus>(ReadingStatus.NotStarted);
 
   // Tarih durumu (kurallar utils/dates.ts'te): durum değişince tamamı o durumun varsayılanına sıfırlanır,
   // böylece önceki durumun tarihleri ne ekranda görünür ne de API'ye gider.
-  const [dates, setDates] = useState<AddDateState>(() => defaultAddDateState(ReadingStatus.NextUp));
+  const [dates, setDates] = useState<AddDateState>(() => defaultAddDateState(ReadingStatus.NotStarted));
 
   // Puan ve yorum durum değişince SİLİNMEZ (kullanıcı tekrar "Okudum"a dönerse korunur); ama yalnızca
   // "Okudum" seçiliyken görünür ve gönderilir.
@@ -152,23 +152,20 @@ export default function BookDetailsScreen() {
   const isRead = status === ReadingStatus.Read;
   const isReading = status === ReadingStatus.Reading;
   const isDnf = status === ReadingStatus.DidNotFinish;
-  const details: AddDetails | null =
-    status === null
-      ? null
-      : {
-          status,
-          ...addDatesFor(dates, status),
-          rating: isRead ? rating : null,
-          review: isRead ? review : '',
-        };
-  const problem = details === null ? null : validateAddDetails(details);
+  const details: AddDetails = {
+    status,
+    ...addDatesFor(dates, status),
+    rating: isRead ? rating : null,
+    review: isRead ? review : '',
+  };
+  const problem = validateAddDetails(details);
 
   // Seçici sınırları: başlangıç bitişten sonra, bitiş başlangıçtan önce seçilemez (kısmi tarihlerle uyumlu).
-  const startRange = startBounds(isRead ? (details?.finishedDate ?? null) : null);
-  const finishRange = finishBounds(details?.startedDate ?? null);
+  const startRange = startBounds(isRead ? (details.finishedDate ?? null) : null);
+  const finishRange = finishBounds(details.startedDate ?? null);
 
   async function handleSubmit() {
-    if (busy.current || book === null || details === null) return;
+    if (busy.current || book === null) return;
 
     const invalid = validateAddDetails(details);
     if (invalid !== null) {
@@ -249,7 +246,7 @@ export default function BookDetailsScreen() {
   // ---- Başarı ----
 
   if (success !== null) {
-    const accent = (status !== null ? statusOption(status)?.accent : undefined) ?? colors.secondary;
+    const accent = statusOption(status)?.accent ?? colors.secondary;
     return (
       <SafeAreaView style={styles.screen}>
         <View style={styles.center}>
@@ -271,11 +268,9 @@ export default function BookDetailsScreen() {
             {success.title}
           </Text>
 
-          {status !== null ? (
-            <View style={[styles.statusPill, { backgroundColor: accent }]}>
-              <Text style={styles.statusPillText}>{statusLabel(status)}</Text>
-            </View>
-          ) : null}
+          <View style={[styles.statusPill, { backgroundColor: accent }]}>
+            <Text style={styles.statusPillText}>{statusLabel(status)}</Text>
+          </View>
           {success.text !== '' ? <Text style={styles.centerText}>{success.text}</Text> : null}
           {success.extra ? <Text style={styles.centerText}>{success.extra}</Text> : null}
 
@@ -433,10 +428,10 @@ export default function BookDetailsScreen() {
         {error !== '' ? <Text style={styles.error}>{error}</Text> : null}
 
         <AppButton
-          title={status === null ? 'Önce bir okuma durumu seç' : inPartial ? 'Tekrar Dene' : 'Kitaplığıma Ekle'}
+          title={inPartial ? 'Tekrar Dene' : 'Kitaplığıma Ekle'}
           onPress={() => void handleSubmit()}
           loading={submitting}
-          disabled={status === null || problem !== null}
+          disabled={problem !== null}
         />
 
         {inPartial && !submitting ? (

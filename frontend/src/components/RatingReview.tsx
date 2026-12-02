@@ -17,6 +17,8 @@ type Props = {
   onRatingChange: (rating: number | null) => void;
   onReviewChange: (review: string) => void;
   disabled?: boolean;
+  // false: puan temizlenemez (backend kayitli bir puani kaldirmayi desteklemiyor).
+  allowClear?: boolean;
 };
 
 const formatRating = (rating: number) => String(rating).replace('.', ',');
@@ -34,7 +36,7 @@ function ratingWord(rating: number | null): string {
 // değil; dokunulmazsa hiçbir şey gönderilmez. Yıldızın sol yarısına dokunmak x,5; sağ yarısına dokunmak tam puan
 // verir (1. yıldızın sol yarısı da 1'dir, çünkü backend en az 1 kabul eder). Seçili puana yeniden dokunmak puanı
 // temizler.
-export function RatingReview({ rating, review, onRatingChange, onReviewChange, disabled = false }: Props) {
+export function RatingReview({ rating, review, onRatingChange, onReviewChange, disabled = false, allowClear = true }: Props) {
   const [reviewOpen, setReviewOpen] = useState(review !== '');
 
   // Dokunma konumu: iOS/Android'de onPress olayında vardır; web'de onPress (click) olayında yoktur, ama
@@ -45,7 +47,8 @@ export function RatingReview({ rating, review, onRatingChange, onReviewChange, d
     const x = event.nativeEvent.locationX ?? pressX.current;
     const half = typeof x === 'number' && x < STAR_SIZE / 2;
     const next = Math.max(MIN_RATING, half ? star - 0.5 : star);
-    onRatingChange(next === rating ? null : next);
+    if (next !== rating) onRatingChange(next);
+    else if (allowClear) onRatingChange(null);
   }
 
   return (
@@ -64,7 +67,8 @@ export function RatingReview({ rating, review, onRatingChange, onReviewChange, d
         onAccessibilityAction={(event) => {
           const current = rating ?? 0;
           if (event.nativeEvent.actionName === 'increment') onRatingChange(Math.min(MAX_RATING, current + 1));
-          else onRatingChange(current - 1 < MIN_RATING ? null : current - 1);
+          else if (current - 1 >= MIN_RATING) onRatingChange(current - 1);
+          else if (allowClear) onRatingChange(null);
         }}>
         {[1, 2, 3, 4, 5].map((star) => {
           const fill = rating === null ? 0 : Math.max(0, Math.min(1, rating - (star - 1)));
@@ -91,7 +95,7 @@ export function RatingReview({ rating, review, onRatingChange, onReviewChange, d
         <Text style={[styles.word, rating !== null && styles.wordActive]}>
           {rating !== null ? `${formatRating(rating)} · ${ratingWord(rating)}` : ratingWord(rating)}
         </Text>
-        {rating !== null ? (
+        {rating !== null && allowClear ? (
           <Text
             style={styles.clear}
             onPress={disabled ? undefined : () => onRatingChange(null)}

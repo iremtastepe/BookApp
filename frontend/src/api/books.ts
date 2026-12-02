@@ -75,7 +75,7 @@ export const updateStartedDate = (userBookId: number, started: PartialDate | 'un
       : { startedDate: partialPayload(started) }) satisfies UpdateStartedDateRequest,
   );
 
-// Puan ve/veya yorumu kaydeder (Okudum / Yarim Biraktim). Yorum bos metinse backend yorumu siler.
+// Puan ve/veya yorumu kaydeder (yalnizca Okudum). Yorum bos metinse backend yorumu siler.
 // Puan kaldirma backend'de yok (rating null = degistirme). Hatalar: 400 dogrulama, 404, 409 arsivli.
 export const updateReviewAndRating = (userBookId: number, request: UpdateReviewRequest) =>
   api.put<UserBookDto>(`/api/Library/${userBookId}/review`, request);
@@ -237,7 +237,7 @@ function reviewPayload(details: AddDetails): UpdateReviewRequest | null {
 }
 
 // Kismi tarih govdesi (bitis ve baslangic): yalnizca bilinen bilesenler gider, bilinmeyenler HIC eklenmez.
-function partialPayload(date: PartialDate): PartialDate {
+export function partialPayload(date: PartialDate): PartialDate {
   return {
     year: date.year,
     ...(date.month !== undefined ? { month: date.month } : {}),

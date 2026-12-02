@@ -1,0 +1,168 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AppButton } from '../components/AppButton';
+import { BackButton } from '../components/BackButton';
+import { Confirmation, ConfirmDialog } from '../components/book/ConfirmDialog';
+import { DateSection } from '../components/book/DateSection';
+import { OpinionSection } from '../components/book/OpinionSection';
+import { PageSection } from '../components/book/PageSection';
+import { StatusSection } from '../components/book/StatusSection';
+import { BookCover } from '../components/BookCover';
+import { useLibraryItem } from '../hooks/useLibraryItem';
+import { colors, fonts } from '../theme/colors';
+
+// Bu uzunluktan uzun açıklamalar kısaltılır ("Devamını oku").
+const LONG_DESCRIPTION = 140;
+
+// Kitaplıktaki tek bir kitabın yönetim ekranı: /library-book?id=<kitaplık kaydı id>.
+// Her alan ayrı kaydedilir. Arşivdeki kayıt salt okunurdur.
+export default function LibraryBookScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const item = useLibraryItem(Number(id));
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const { record, book } = item;
+
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/library'));
+
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+      <View style={styles.topBar}>
+        <BackButton onPress={goBack} />
+        <Text style={styles.topTitle}>Kitabı Yönet</Text>
+        <View style={styles.topSpacer} />
+      </View>
+
+      {record === null ? (
+        <View style={styles.center}>
+          {item.error !== null ? (
+            <>
+              <Text style={styles.centerTitle}>Kitap yüklenemedi</Text>
+              <Text style={styles.centerText}>{item.error}</Text>
+              <View style={styles.retry}>
+                <AppButton title="Tekrar Dene" onPress={() => void item.reload()} />
+              </View>
+            </>
+          ) : (
+            <ActivityIndicator color={colors.primary} />
+          )}
+        </View>
+      ) : (
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}>
+          {item.error !== null ? (
+            <Text style={styles.warning} onPress={() => void item.reload()} accessibilityRole="button">
+              {item.error} Yenilemek için dokun.
+            </Text>
+          ) : null}
+          {record.archivedAt !== null ? (
+            <Text style={styles.warning}>Bu kitap arşivde; yalnızca görüntülenebilir.</Text>
+          ) : null}
+
+          <View style={styles.hero}>
+            <View style={styles.heroRow}>
+              <BookCover title={record.title} uri={record.coverImageUrl} width={86} height={129} radius={8} fontSize={11} />
+              <View style={styles.heroTexts}>
+                <Text style={styles.title}>{record.title}</Text>
+                <Text style={styles.author}>{record.author}</Text>
+                {book?.isbn ? <Text style={styles.fact}>ISBN {book.isbn}</Text> : null}
+                {book?.genre ? <Text style={styles.fact}>Tür: {book.genre}</Text> : null}
+              </View>
+            </View>
+            {book?.description ? (
+              <View style={styles.description}>
+                <Text style={styles.descriptionText} numberOfLines={expanded ? undefined : 3}>
+                  {book.description}
+                </Text>
+                {book.description.length > LONG_DESCRIPTION ? (
+                  <Text style={styles.link} onPress={() => setExpanded((open) => !open)} accessibilityRole="button">
+                    {expanded ? 'Daha az göster' : 'Devamını oku'}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+
+          {/* key={record.status}: durum değişince kaydedilmemiş taslaklar bırakılır. */}
+          <StatusSection item={item} locked={record.archivedAt !== null} ask={setConfirmation} book={record} />
+          <PageSection
+            key={`pages-${record.status}`}
+            item={item}
+            locked={record.archivedAt !== null}
+            ask={setConfirmation}
+            book={record}
+          />
+          <DateSection
+            key={`dates-${record.status}`}
+            item={item}
+            locked={record.archivedAt !== null}
+            ask={setConfirmation}
+            book={record}
+          />
+          <OpinionSection
+            key={`opinion-${record.status}`}
+            item={item}
+            locked={record.archivedAt !== null}
+            ask={setConfirmation}
+            book={record}
+          />
+        </ScrollView>
+      )}
+
+      <ConfirmDialog request={confirmation} onClose={() => setConfirmation(null)} />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 4,
+  },
+  topTitle: { fontFamily: fonts.serif, fontSize: 20, color: colors.primary },
+  topSpacer: { width: 42 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
+  centerTitle: { fontFamily: fonts.serif, fontSize: 24, color: colors.primary, textAlign: 'center' },
+  centerText: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center' },
+  retry: { alignSelf: 'stretch', marginTop: 16 },
+  content: { padding: 20, paddingBottom: 40, gap: 24 },
+  warning: {
+    fontFamily: fonts.bold,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.primary,
+    backgroundColor: colors.tint,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 12,
+  },
+  hero: {
+    backgroundColor: colors.tint,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 14,
+    gap: 12,
+  },
+  heroRow: { flexDirection: 'row', gap: 16 },
+  heroTexts: { flex: 1, gap: 4, justifyContent: 'center' },
+  // lineHeight bilerek verilmedi: DM Serif Text'te dar satır yüksekliği Türkçe harflerin üstünü keser.
+  title: { fontFamily: fonts.serif, fontSize: 22, color: colors.primary },
+  author: { fontFamily: fonts.sans, fontSize: 15, color: colors.text },
+  fact: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
+  description: { gap: 4, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 },
+  descriptionText: { fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20, color: colors.text },
+  link: { fontFamily: fonts.bold, fontSize: 13, color: colors.primary, textDecorationLine: 'underline' },
+});

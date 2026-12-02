@@ -39,9 +39,9 @@ export type ReadingStatus = (typeof ReadingStatus)[keyof typeof ReadingStatus];
 export const readingStatusLabels: Record<ReadingStatus, string> = {
   [ReadingStatus.NotStarted]: 'Okumadım',
   [ReadingStatus.Reading]: 'Okuyorum',
-  [ReadingStatus.NextUp]: 'Sırada',
-  [ReadingStatus.Read]: 'Okudum',
-  [ReadingStatus.DidNotFinish]: 'Yarım Bıraktım',
+  [ReadingStatus.NextUp]: 'Sıradakiler',
+  [ReadingStatus.Read]: 'Okuduklarım',
+  [ReadingStatus.DidNotFinish]: 'Yarım Bıraktıklarım',
 };
 
 // Kitap eklerken secilebilen durumlar.
@@ -106,6 +106,29 @@ export type UpdateStartedDateRequest = {
   startedDateUnknown?: boolean;
 };
 
+// PUT /api/Library/{id}/progress. currentPage her zaman gonderilir (null = ilerlemeyi temizle).
+// localDate: son sayfaya ulasilip kitap otomatik "Okudum" olursa bitis tarihi olarak kullanilir.
+export type UpdateProgressRequest = {
+  currentPage: number | null;
+  localDate?: DateParts;
+};
+
+// PUT /api/Library/{id}/page-count. Kullanicinin kendi nushasinin sayfa sayisi (1-10000); null = bilinmiyor.
+export type UpdatePageCountRequest = {
+  pageCount: number | null;
+};
+
+// PUT /api/Library/{id}/favorite. Yalnizca "Okudum" durumunda gecerlidir.
+export type SetFavoriteRequest = {
+  isFavorite: boolean;
+};
+
+// PUT /api/Library/{id}/finished-date. Yalnizca "Okudum" durumunda; tam olarak biri gonderilir.
+export type UpdateFinishedDateRequest = {
+  finishedDate?: PartialDateParts;
+  finishedDateUnknown?: boolean;
+};
+
 // --- Cevrimici kitap arama (backend: GET /api/Books/search-online) ---
 
 export type BookSearchResult = {
@@ -165,6 +188,12 @@ export type UserBookDto = {
   pageCount: number | null;
 };
 
+// --- Kitaplik listeleme (backend: DTOs/Library/LibraryQuery.cs) ---
+// Sorgu parametresi olarak enum ADI gonderilir.
+
+export type LibrarySortBy = 'AddedAt' | 'Title' | 'Rating';
+export type LibrarySortDirection = 'Asc' | 'Desc';
+
 // --- Istatistikler (backend: DTOs/Statistics) ---
 
 export type StatusCountDto = {
@@ -219,7 +248,7 @@ export type AnnualReadingGoalDto = {
   totalReadBooks: number;
 };
 
-// PUT /api/Library/{id}/review. Yalnizca Okudum / Yarim Biraktim durumunda gecerli; en az biri dolu olmali.
+// PUT /api/Library/{id}/review. Yalnizca Okudum durumunda gecerli; en az biri dolu olmali.
 // rating: 1-5, 0.5 adimli. review: en fazla 2000 karakter; bos metin yorumu siler.
 // NOT: Backend rating'i null'a ceviremez (null = "degistirme"), yani puan kaldirma desteklenmiyor.
 export type UpdateReviewRequest = {
