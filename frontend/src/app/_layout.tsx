@@ -1,5 +1,5 @@
 import { IBMPlexSans_400Regular, IBMPlexSans_400Regular_Italic, IBMPlexSans_600SemiBold } from '@expo-google-fonts/ibm-plex-sans';
-import { DMSerifText_400Regular } from '@expo-google-fonts/dm-serif-text';
+import { CormorantGaramond_600SemiBold, CormorantGaramond_700Bold } from '@expo-google-fonts/cormorant-garamond';
 import { useFonts } from 'expo-font';
 import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -13,7 +13,8 @@ function RootNavigator() {
   const { user, isLoading } = useAuth();
 
   const [fontsLoaded, fontError] = useFonts({
-    DMSerifText_400Regular,
+    CormorantGaramond_600SemiBold,
+    CormorantGaramond_700Bold,
     IBMPlexSans_400Regular,
     IBMPlexSans_400Regular_Italic,
     IBMPlexSans_600SemiBold,

@@ -66,8 +66,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  // lineHeight bilerek verilmedi: DM Serif Text'te dar satır yüksekliği Türkçe harflerin üstünü keser.
-  percent: { fontFamily: fonts.serif, fontSize: 20, color: colors.secondary },
+  // lineHeight bilerek verilmedi: Serif yazı tipinde dar satır yüksekliği Türkçe harflerin üstünü keser.
+  percent: { fontFamily: fonts.serif, fontSize: 22, color: colors.secondary },
   texts: { flex: 1, minWidth: 0, gap: 3 },
   pages: { fontFamily: fonts.bold, fontSize: 15, color: colors.secondary },
   meta: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted },

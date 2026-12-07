@@ -45,8 +45,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 12,
   },
-  avatarText: { fontFamily: fonts.serif, fontSize: 40, color: colors.primary },
-  username: { fontFamily: fonts.serif, fontSize: 28, color: colors.primary },
+  avatarText: { fontFamily: fonts.serif, fontSize: 45, color: colors.primary },
+  username: { fontFamily: fonts.serif, fontSize: 31, color: colors.primary },
   email: { fontFamily: fonts.sans, fontSize: 15, color: colors.muted },
   button: { alignSelf: 'stretch', marginTop: 32 },
 });

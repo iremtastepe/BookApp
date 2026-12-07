@@ -17,6 +17,8 @@ import {
 import { UserBookDto } from '../../api/types';
 import { LibrarySection } from '../../components/library/LibrarySection';
 import { LibraryArea, LibraryToolbar } from '../../components/library/LibraryToolbar';
+import { ShelfView } from '../../components/library/shelf/ShelfView';
+import { useBookcaseTheme } from '../../hooks/useBookcaseTheme';
 import { useLibraryShelf } from '../../hooks/useLibraryShelf';
 import { useLibraryViewMode } from '../../hooks/useLibraryViewMode';
 import { colors, fonts } from '../../theme/colors';
@@ -28,18 +30,20 @@ const SEARCH_DELAY_MS = 350;
 // Uygulama açık kaldığı sürece bir kez: kitaplıktaki kapaksız kitaplara sunucuda kapak aranır (sessizce).
 let coverFillStarted = false;
 
-// Kitaplığım: "Raflarım" (duruma göre raflar) ve "Tüm Kitaplarım" (tek kitaplık). İki alan da raf veya
-// liste görünümünde açılır; filtre / arama / sıralama seçimleri ortaktır. Kitaba dokununca yönetim ekranı açılır.
+// Kitaplığım: varsayılan olarak bütün kitaplar tek kitaplıkta; "Raflara ayır" ile her okuma durumu kendi
+// rafında. Durum filtresi seçilince yalnızca o durumun kitapları gösterilir. Kitaplık rengi kullanıcının seçimidir. Raf, vitrin veya liste görünümünde açılır; filtre / arama /
+// sıralama seçimleri ortaktır. Kitaba dokununca yönetim ekranı açılır.
 // Başka ekrandan belirli bir rafla açmak için: /library?status=reading&at=<zaman>
 export default function LibraryScreen() {
   const params = useLocalSearchParams<{ status?: string; at?: string }>();
   const { width: windowWidth } = useWindowDimensions();
   const { mode, changeMode } = useLibraryViewMode();
+  const { theme: woodTheme, changeTheme: changeWoodTheme } = useBookcaseTheme();
 
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortKey>('newest');
-  const [area, setArea] = useState<LibraryArea>('shelves');
+  const [area, setArea] = useState<LibraryArea>('all');
   const [filter, setFilter] = useState<FilterKey>(() => toFilterKey(params.status));
 
   // Ana Sayfa'daki "Tümünü Gör" ile gelindiğinde istenen filtre seçilir ve arama temizlenir.
@@ -78,6 +82,8 @@ export default function LibraryScreen() {
     ? active.filter((shelf) => shelf.items === null || shelf.items.length > 0 || shelf.error !== null)
     : active;
   const nothingFound = hideEmpty && visible.length === 0;
+  // Ustteki kitap sayisi: gorunen raflarin toplami (hepsi yuklenene kadar gosterilmez).
+  const count = active.every((shelf) => shelf.items !== null) ? active.reduce((sum, shelf) => sum + shelf.total, 0) : null;
 
   // Kapak araması bitince görünen raflar yeniden yüklenir (bulunan kapaklar görünsün).
   const activeRef = useRef(active);
@@ -124,6 +130,7 @@ export default function LibraryScreen() {
         <LibraryToolbar
           mode={mode}
           onModeChange={changeMode}
+          count={count}
           query={query}
           onQueryChange={setQuery}
           filter={filter}
@@ -132,6 +139,8 @@ export default function LibraryScreen() {
           onSortChange={setSort}
           area={area}
           onAreaChange={setArea}
+          woodTheme={woodTheme}
+          onWoodThemeChange={changeWoodTheme}
           onAdd={openAdd}
           onScan={openScan}
         />
@@ -151,6 +160,18 @@ export default function LibraryScreen() {
             <Text style={styles.link} onPress={clearFilters} accessibilityRole="button">
               Filtreleri temizle
             </Text>
+          </View>
+        ) : mode === 'shelf' ? (
+          <View style={styles.fullBleed}>
+            <ShelfView
+              area={area}
+              shelves={visible}
+              width={windowWidth}
+              theme={woodTheme}
+              onPressBook={openBook}
+              onAdd={openAdd}
+              onOpenShelf={setFilter}
+            />
           </View>
         ) : (
           visible.map((shelf) => (
@@ -172,9 +193,11 @@ export default function LibraryScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: SCREEN_PADDING, paddingBottom: 32, gap: 20 },
+  content: { padding: SCREEN_PADDING, paddingBottom: 32, gap: 18 },
+  // Raf gorunumunde dolap ekranin iki kenarina kadar uzanir.
+  fullBleed: { marginHorizontal: -SCREEN_PADDING },
   noResult: { alignItems: 'center', gap: 8, paddingVertical: 40, paddingHorizontal: 12 },
-  noResultTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.primary },
+  noResultTitle: { fontFamily: fonts.serif, fontSize: 25, color: colors.primary },
   noResultText: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.muted, textAlign: 'center' },
   link: { fontFamily: fonts.bold, fontSize: 14, color: colors.primary, textDecorationLine: 'underline', padding: 6 },
 });

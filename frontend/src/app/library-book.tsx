@@ -162,10 +162,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 4,
   },
-  topTitle: { fontFamily: fonts.serif, fontSize: 20, color: colors.primary },
+  topTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.primary },
   topSpacer: { width: 42 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
-  centerTitle: { fontFamily: fonts.serif, fontSize: 24, color: colors.primary, textAlign: 'center' },
+  centerTitle: { fontFamily: fonts.serif, fontSize: 27, color: colors.primary, textAlign: 'center' },
   centerText: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center' },
   retry: { alignSelf: 'stretch', marginTop: 16 },
   content: { padding: 20, paddingBottom: 40, gap: 24 },
@@ -190,8 +190,8 @@ const styles = StyleSheet.create({
   },
   heroRow: { flexDirection: 'row', gap: 16 },
   heroTexts: { flex: 1, gap: 4, justifyContent: 'center' },
-  // lineHeight bilerek verilmedi: DM Serif Text'te dar satır yüksekliği Türkçe harflerin üstünü keser.
-  title: { fontFamily: fonts.serif, fontSize: 22, color: colors.primary },
+  // lineHeight bilerek verilmedi: Serif yazı tipinde dar satır yüksekliği Türkçe harflerin üstünü keser.
+  title: { fontFamily: fonts.serif, fontSize: 25, color: colors.primary },
   author: { fontFamily: fonts.sans, fontSize: 15, color: colors.text },
   fact: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
   description: { gap: 4, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 },

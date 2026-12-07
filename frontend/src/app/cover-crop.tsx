@@ -50,9 +50,10 @@ export default function CoverCropScreen() {
 
   const transform = useRef<Transform>({ scale: 1, x: 0, y: 0 });
   const start = useRef<Transform>({ scale: 1, x: 0, y: 0 });
-  const scaleValue = useRef(new Animated.Value(1)).current;
-  const xValue = useRef(new Animated.Value(0)).current;
-  const yValue = useRef(new Animated.Value(0)).current;
+  // Animated degerleri bir kez olusturulur; render sirasinda ref okunmaz (React Compiler kurali).
+  const [scaleValue] = useState(() => new Animated.Value(1));
+  const [xValue] = useState(() => new Animated.Value(0));
+  const [yValue] = useState(() => new Animated.Value(0));
 
   function apply(next: Transform) {
     const clamped = clampTransform(next, size, frame);
@@ -167,7 +168,7 @@ export default function CoverCropScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   screen: { flex: 1, backgroundColor: '#1E1A19' },
-  title: { fontFamily: fonts.serif, fontSize: 24, color: colors.surface, textAlign: 'center', marginTop: 12 },
+  title: { fontFamily: fonts.serif, fontSize: 27, color: colors.surface, textAlign: 'center', marginTop: 12 },
   subtitle: { fontFamily: fonts.sans, fontSize: 14, color: '#CFC7C5', textAlign: 'center', marginTop: 6, paddingHorizontal: 24 },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // Gorsel cerceveden tasar ama gorunmez (overflow hidden): kullanici yalnizca kapak olacak bolumu gorur.

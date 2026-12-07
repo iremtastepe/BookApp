@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
 
   title: {
     fontFamily: fonts.serif,
-    fontSize: 32,
+    fontSize: 36,
     color: colors.primary,
     textAlign: 'center',
   },

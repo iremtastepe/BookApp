@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   info: { flex: 1, minWidth: 0, gap: 4 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  title: { flex: 1, fontFamily: fonts.serif, fontSize: 17, color: colors.primary },
+  title: { flex: 1, fontFamily: fonts.serif, fontSize: 19, color: colors.primary },
   author: { fontFamily: fonts.sans, fontSize: 13, color: colors.text },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 2 },
   pill: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },

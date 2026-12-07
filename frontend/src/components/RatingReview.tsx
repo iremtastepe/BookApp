@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
-  title: { fontFamily: fonts.serif, fontSize: 18, color: colors.primary },
+  title: { fontFamily: fonts.serif, fontSize: 20, color: colors.primary },
   hint: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
   stars: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
   star: { width: STAR_SIZE, height: STAR_SIZE, alignItems: 'center', justifyContent: 'center' },

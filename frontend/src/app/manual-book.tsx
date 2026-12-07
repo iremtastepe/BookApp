@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   navigation: { paddingHorizontal: 24, paddingTop: 4 },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32 },
-  title: { fontFamily: fonts.serif, fontSize: 30, color: colors.primary, textAlign: 'center' },
+  title: { fontFamily: fonts.serif, fontSize: 34, color: colors.primary, textAlign: 'center' },
   subtitle: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.muted, textAlign: 'center', marginTop: 8 },
   coverButton: { alignSelf: 'center', marginTop: 24 },
   pressed: { opacity: 0.85 },

@@ -67,9 +67,9 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   texts: { alignSelf: 'stretch', alignItems: 'center', gap: 6, paddingHorizontal: 8 },
-  // lineHeight bilerek verilmedi: DM Serif Text'in satır metrikleri geniştir; dar bir lineHeight iOS'ta
+  // lineHeight bilerek verilmedi: Serif yazı tipinin satır metrikleri geniştir; dar bir lineHeight iOS'ta
   // büyük harflerin ve Türkçe noktalı/şapkalı harflerin üst kısmını keser.
-  title: { fontFamily: fonts.serif, fontSize: 26, color: colors.primary, textAlign: 'center' },
+  title: { fontFamily: fonts.serif, fontSize: 29, color: colors.primary, textAlign: 'center' },
   author: { fontFamily: fonts.sans, fontSize: 16, color: colors.text, textAlign: 'center' },
   facts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   fact: {

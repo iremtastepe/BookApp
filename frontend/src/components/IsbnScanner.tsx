@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   permissionScreen: { flex: 1, backgroundColor: colors.background },
   permissionNav: { paddingHorizontal: 20, paddingTop: 4 },
   permissionContent: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 },
-  permissionTitle: { fontFamily: fonts.serif, fontSize: 26, color: colors.primary, textAlign: 'center' },
+  permissionTitle: { fontFamily: fonts.serif, fontSize: 29, color: colors.primary, textAlign: 'center' },
   permissionText: { fontFamily: fonts.sans, fontSize: 15, color: colors.text, textAlign: 'center', lineHeight: 22 },
   permissionActions: { alignSelf: 'stretch', gap: 18, marginTop: 12 },
   link: {

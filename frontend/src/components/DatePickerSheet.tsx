@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 4 },
-  title: { flex: 1, fontFamily: fonts.serif, fontSize: 24, color: colors.primary },
+  title: { flex: 1, fontFamily: fonts.serif, fontSize: 27, color: colors.primary },
   close: {
     width: 34,
     height: 34,
@@ -460,7 +460,7 @@ const styles = StyleSheet.create({
   wellDisabled: { opacity: 0.45 },
   wellLabel: { fontFamily: fonts.bold, fontSize: 10.5, letterSpacing: 1, color: colors.muted },
   wellLabelActive: { color: colors.primary },
-  wellValue: { fontFamily: fonts.serif, fontSize: 22, color: colors.primary },
+  wellValue: { fontFamily: fonts.serif, fontSize: 25, color: colors.primary },
   wellValueEmpty: { color: colors.border },
   wellClear: { position: 'absolute', top: 6, right: 6 },
   hint: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted, paddingHorizontal: 4, paddingTop: 10, paddingBottom: 6 },
@@ -520,6 +520,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   saveDisabled: { opacity: 0.4 },
-  saveText: { fontFamily: fonts.serif, fontSize: 18, color: colors.surface },
+  saveText: { fontFamily: fonts.serif, fontSize: 20, color: colors.surface },
   saveValue: { fontFamily: fonts.sans, fontSize: 12, color: 'rgba(255,255,255,0.85)' },
 });

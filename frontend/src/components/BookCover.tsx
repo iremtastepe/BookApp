@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { API_BASE_URL } from '../config';
+import { resolveCoverUrl } from '../hooks/useCoverTone';
 import { colors, fonts } from '../theme/colors';
 
 // Bu boyuttan küçük görseller gerçek kapak sayılmaz (bazı kaynaklar kapak yokken 1x1 boş görsel döndürür).
@@ -24,7 +24,7 @@ export function BookCover({ title, uri, width, height, radius = 8, fontSize = 13
   // Hangi adresin yuklenemedigi: kapak degisince (orn. fotograf yuklenince) yeni adres yeniden denenir.
   const [failedFor, setFailedFor] = useState<string | null>(null);
   // Kullanicinin yukledigi fotograflar sunucuda tutulur ve "/covers/..." diye goreli adresle gelir.
-  const source = uri?.startsWith('/') ? `${API_BASE_URL}${uri}` : uri;
+  const source = resolveCoverUrl(uri);
   const failed = source !== null && failedFor === source;
 
   return (

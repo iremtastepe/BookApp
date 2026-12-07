@@ -32,5 +32,5 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.45 },
-  text: { color: colors.surface, fontSize: 20, fontFamily: fonts.serif },
+  text: { color: colors.surface, fontSize: 22, fontFamily: fonts.serif },
 });

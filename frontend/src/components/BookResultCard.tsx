@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   dim: { opacity: 0.55 },
   info: { flex: 1, minWidth: 0, gap: 3 },
-  title: { fontFamily: fonts.serif, fontSize: 17, color: colors.primary },
+  title: { fontFamily: fonts.serif, fontSize: 19, color: colors.primary },
   author: { fontFamily: fonts.sans, fontSize: 14, color: colors.text },
   meta: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
   trailing: { width: 24, alignItems: 'center' },

@@ -23,6 +23,7 @@ import {
 } from '../../api/home';
 import { OverviewStatisticsDto, ReadingStatus, UserBookDto } from '../../api/types';
 import { useAuth } from '../../auth/AuthContext';
+import { LuneraMark } from '../../components/brand/LuneraMark';
 import { ProgressBar } from '../../components/ProgressBar';
 import { useLoad } from '../../hooks/useLoad';
 import { colors, fonts } from '../../theme/colors';
@@ -140,7 +141,7 @@ export default function HomeScreen() {
             <View style={styles.dot} />
           </Pressable>
           <View style={styles.brandBox}>
-            <Image source={require('../../../assets/images/icon-lunera.png')} style={styles.logo} resizeMode="contain" />
+            <LuneraMark width={104} />
             <Text style={styles.brand}>Lunera</Text>
           </View>
           <View style={[styles.side, styles.avatar]}>
@@ -278,34 +279,33 @@ const styles = StyleSheet.create({
   side: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: 7, right: 7, width: 11, height: 11, borderRadius: 6, backgroundColor: colors.primary },
   avatar: { borderRadius: 23, backgroundColor: '#F0E1E1' },
-  avatarText: { fontFamily: fonts.serif, fontSize: 22, color: colors.primary },
+  avatarText: { fontFamily: fonts.serif, fontSize: 25, color: colors.primary },
   brandBox: { alignItems: 'center' },
-  logo: { width: 100, height: 55 },
-  brand: { fontFamily: fonts.serif, fontSize: 38, color: colors.primary },
+  brand: { fontFamily: fonts.serif, fontSize: 43, color: colors.primary },
   sloganRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: -14 },
   line: { width: 42, height: 1, backgroundColor: '#BE8F98' },
   slogan: { fontFamily: fonts.italic, fontSize: 13, color: colors.muted },
-  welcome: { fontFamily: fonts.serif, fontSize: 29, color: colors.primary },
+  welcome: { fontFamily: fonts.serif, fontSize: 32, color: colors.primary },
   subtitle: { fontFamily: fonts.sans, fontSize: 15, color: colors.muted },
   row: { flexDirection: 'row', gap: 8 },
   tintCard: { backgroundColor: colors.tint, borderRadius: 14, borderWidth: 1, borderColor: colors.border, ...shadow },
   stat: { flex: 1, flexDirection: 'row', alignItems: 'center', padding: 10, gap: 7 },
-  number: { fontFamily: fonts.serif, fontSize: 25 },
+  number: { fontFamily: fonts.serif, fontSize: 28 },
   small: { fontFamily: fonts.sans, fontSize: 11, color: colors.text },
   section: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 12, ...shadow },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heading: { flex: 1, fontFamily: fonts.serif, fontSize: 18, color: colors.primary },
+  heading: { flex: 1, fontFamily: fonts.serif, fontSize: 20, color: colors.primary },
   action: { fontFamily: fonts.sans, fontSize: 12, color: colors.secondary },
   book: { flex: 1, flexDirection: 'row', padding: 7, gap: 7, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
   cover: { width: 64, height: 100, alignSelf: 'center', borderRadius: 6, justifyContent: 'center', padding: 4 },
   coverImage: { width: 64, height: 100, alignSelf: 'center', borderRadius: 6, backgroundColor: colors.border },
-  coverText: { fontFamily: fonts.serif, fontSize: 11, color: colors.surface, textAlign: 'center' },
+  coverText: { fontFamily: fonts.serif, fontSize: 12, color: colors.surface, textAlign: 'center' },
   bookInfo: { flex: 1, gap: 3 },
   more: { alignSelf: 'flex-end', fontSize: 9, color: colors.text },
   bookTitle: { fontFamily: fonts.bold, fontSize: 12, color: colors.text },
   tiny: { fontFamily: fonts.sans, fontSize: 10, color: colors.muted },
   percent: { fontFamily: fonts.bold, fontSize: 13, color: colors.primary },
   goalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  goalNumber: { fontFamily: fonts.serif, fontSize: 36, color: colors.primary },
+  goalNumber: { fontFamily: fonts.serif, fontSize: 40, color: colors.primary },
   tile: { flex: 1, alignItems: 'center', paddingVertical: 15, paddingHorizontal: 4, gap: 8 },
 });

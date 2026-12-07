@@ -1,4 +1,4 @@
-// Kitaplik gorunumu tercihi (raf / liste). Cihazda saklanir; varsayilan raf gorunumudur.
+// Kitaplik gorunumu tercihi (raf / vitrin / liste). Cihazda saklanir; varsayilan raf gorunumudur.
 //
 // Telefonda expo-secure-store kullanilir (projede zaten var, ek paket gerekmez). SecureStore web'de
 // desteklenmedigi icin web'de localStorage kullanilir. Okuma/yazma hatasi uygulamayi etkilemez.
@@ -7,7 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
-export type LibraryViewMode = 'shelf' | 'list';
+export type LibraryViewMode = 'shelf' | 'grid' | 'list';
 
 const VIEW_KEY = 'lunera.libraryView';
 
@@ -15,7 +15,7 @@ async function readViewMode(): Promise<LibraryViewMode> {
   try {
     const value =
       Platform.OS === 'web' ? globalThis.localStorage?.getItem(VIEW_KEY) : await SecureStore.getItemAsync(VIEW_KEY);
-    return value === 'list' ? 'list' : 'shelf';
+    return value === 'list' || value === 'grid' ? value : 'shelf';
   } catch {
     return 'shelf';
   }

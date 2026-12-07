@@ -49,7 +49,7 @@ export function ConfirmDialog({ request, onClose }: { request: Confirmation | nu
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(47,43,42,0.5)' },
   card: { backgroundColor: colors.background, borderRadius: 22, padding: 20, gap: 10 },
-  title: { fontFamily: fonts.serif, fontSize: 21, color: colors.primary },
+  title: { fontFamily: fonts.serif, fontSize: 24, color: colors.primary },
   line: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.text },
   actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
   button: {

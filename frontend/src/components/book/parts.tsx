@@ -65,7 +65,7 @@ export function SaveButton({ item, field, label, onPress, disabled = false }: Sa
 
 const styles = StyleSheet.create({
   section: { gap: 10 },
-  title: { fontFamily: fonts.serif, fontSize: 19, color: colors.primary },
+  title: { fontFamily: fonts.serif, fontSize: 21, color: colors.primary },
   hint: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.muted },
   notice: { fontFamily: fonts.bold, fontSize: 13, color: colors.secondary },
   noticeError: { color: '#A75A5A' },
