@@ -9,6 +9,7 @@ import { BackButton } from '../components/BackButton';
 import { IsbnScanner } from '../components/IsbnScanner';
 import { useIsbnLookup } from '../hooks/useIsbnLookup';
 import { colors, fonts } from '../theme/colors';
+import { cleanIsbn } from '../utils/isbn';
 
 // camera: kamera açık | manual: kamerasız elle ISBN girişi | lookup: okunan ISBN ile kitap aranıyor / bulunamadı
 type View_ = 'camera' | 'manual' | 'lookup';
@@ -16,7 +17,7 @@ type View_ = 'camera' | 'manual' | 'lookup';
 // ISBN Tara: Ana Sayfa'daki ayrı giriş. Yalnızca kamera / barkod tarama akışı (+ taramadan elle ISBN girişine geçiş).
 // Kitap bulununca Kitap Ekle ile aynı ortak detay ekranına (book-details) geçilir.
 export default function ScanIsbnScreen() {
-  const { searching, error, setError, lookup } = useIsbnLookup();
+  const { searching, error, notFound, setError, lookup } = useIsbnLookup();
   const [view, setView] = useState<View_>('camera');
   const [isbn, setIsbn] = useState('');
 
@@ -80,9 +81,27 @@ export default function ScanIsbnScreen() {
             <>
               <Text style={styles.centerTitle}>Kitap bulunamadı</Text>
               <Text style={styles.centerIsbn}>ISBN {isbn}</Text>
-              <Text style={styles.centerText}>{error}</Text>
+              <Text style={styles.centerText}>
+                {notFound ? 'Bu baskı ISBN ile kayıtlarda yok. Kitabın adıyla aranınca çoğu zaman bulunur.' : error}
+              </Text>
               <View style={styles.actions}>
-                <AppButton title="Tekrar Tara" onPress={backToCamera} />
+                {notFound ? (
+                  <>
+                    <AppButton
+                      title="Adıyla Ara"
+                      onPress={() => router.replace({ pathname: '/add-book', params: { fresh: String(Date.now()) } })}
+                    />
+                    <AppButton
+                      title="Manuel Ekle"
+                      onPress={() => router.replace({ pathname: '/manual-book', params: { isbn } })}
+                    />
+                    <Text style={styles.link} onPress={backToCamera} accessibilityRole="button">
+                      Tekrar tara
+                    </Text>
+                  </>
+                ) : (
+                  <AppButton title="Tekrar Tara" onPress={backToCamera} />
+                )}
                 <Text style={styles.link} onPress={toManual} accessibilityRole="button">
                   ISBN&apos;yi elle gir
                 </Text>
@@ -129,6 +148,12 @@ export default function ScanIsbnScreen() {
             />
 
             {error !== '' && <Text style={styles.error}>{error}</Text>}
+            {notFound && (
+              <AppButton
+                title="Manuel Ekle"
+                onPress={() => router.replace({ pathname: '/manual-book', params: { isbn: cleanIsbn(isbn) } })}
+              />
+            )}
 
             <AppButton title="Ara" onPress={() => void lookup(isbn)} loading={searching} />
 

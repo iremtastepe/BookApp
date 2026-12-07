@@ -681,7 +681,7 @@ public class UserBookService : IUserBookService
         }
     }
 
-    private static UserBookDto MapToDto(UserBook userBook) => MapToDto(userBook, GetStarted(userBook));
+    internal static UserBookDto MapToDto(UserBook userBook) => MapToDto(userBook, GetStarted(userBook));
 
     private static UserBookDto MapToDto(UserBook userBook, StartedParts started) => new()
     {
@@ -689,7 +689,8 @@ public class UserBookService : IUserBookService
         BookId = userBook.BookId,
         Title = userBook.Book.Title,
         Author = userBook.Book.Author,
-        CoverImageUrl = userBook.Book.CoverImageUrl,
+        CoverImageUrl = userBook.CustomCoverUrl ?? userBook.Book.CoverImageUrl,
+        HasCustomCover = userBook.CustomCoverUrl is not null,
         Status = userBook.Status,
         IsFavorite = userBook.IsFavorite,
         Rating = userBook.Rating,

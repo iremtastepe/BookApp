@@ -81,8 +81,10 @@ public class BooksController : ControllerBase
     // 7.4-C.5: Kullanici basina dakikada 20 ISBN aramasi.
     [HttpGet("search-by-isbn")]
     [EnableRateLimiting("IsbnSearch")]
+    // cover (istege bagli): kullanicinin arama sonucunda gordugu kapak; kitabin kapagi yoksa dogrulanip kullanilir.
     public async Task<ActionResult<BookResponse>> SearchByIsbn(
-        [FromQuery] string isbn)
+        [FromQuery] string isbn,
+        [FromQuery] string? cover = null)
     {
         if (string.IsNullOrWhiteSpace(isbn))
             return BadRequest(new { message = "ISBN boş olamaz." });
@@ -99,7 +101,7 @@ public class BooksController : ControllerBase
 
         try
         {
-            var book = await _bookService.FindOrFetchByIsbnAsync(userId, isbn);
+            var book = await _bookService.FindOrFetchByIsbnAsync(userId, isbn, cover);
             return Ok(book);
         }
         catch (ArgumentException ex)

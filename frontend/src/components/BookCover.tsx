@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { API_BASE_URL } from '../config';
 import { colors, fonts } from '../theme/colors';
 
 // Bu boyuttan küçük görseller gerçek kapak sayılmaz (bazı kaynaklar kapak yokken 1x1 boş görsel döndürür).
@@ -20,7 +21,11 @@ type Props = {
 // üstüne biner. Görsel yüklenirken, yüklenemezse, boş/saydam gelirse veya çok küçükse yer tutucu görünmeye
 // devam eder; görsel düzgün yüklenince onu tamamen örter. Arama sonuçlarında ve detay ekranında ortak kullanılır.
 export function BookCover({ title, uri, width, height, radius = 8, fontSize = 13 }: Props) {
-  const [failed, setFailed] = useState(false);
+  // Hangi adresin yuklenemedigi: kapak degisince (orn. fotograf yuklenince) yeni adres yeniden denenir.
+  const [failedFor, setFailedFor] = useState<string | null>(null);
+  // Kullanicinin yukledigi fotograflar sunucuda tutulur ve "/covers/..." diye goreli adresle gelir.
+  const source = uri?.startsWith('/') ? `${API_BASE_URL}${uri}` : uri;
+  const failed = source !== null && failedFor === source;
 
   return (
     <View style={[styles.cover, { width, height, borderRadius: radius }]}>
@@ -30,15 +35,15 @@ export function BookCover({ title, uri, width, height, radius = 8, fontSize = 13
         </Text>
       </View>
 
-      {uri && !failed ? (
+      {source && !failed ? (
         <Image
-          source={{ uri }}
+          source={{ uri: source }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={150}
-          onError={() => setFailed(true)}
+          onError={() => setFailedFor(source)}
           onLoad={(event) => {
-            if (event.source.width < MIN_COVER_SIZE || event.source.height < MIN_COVER_SIZE) setFailed(true);
+            if (event.source.width < MIN_COVER_SIZE || event.source.height < MIN_COVER_SIZE) setFailedFor(source);
           }}
         />
       ) : null}

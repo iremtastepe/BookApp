@@ -9,7 +9,8 @@ public class UserBookDto
     public int BookId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Author { get; set; } = string.Empty;
-    public string? CoverImageUrl { get; set; }
+    public string? CoverImageUrl { get; set; }     // kullanicinin fotografi varsa o, yoksa katalog kapagi
+    public bool HasCustomCover { get; set; }        // kapak kullanicinin kendi fotografi mi
     public ReadingStatus Status { get; set; }
     public bool IsFavorite { get; set; }
     public decimal? Rating { get; set; }

@@ -105,7 +105,7 @@ export function DateSection({ item, locked, ask, book }: SectionProps & { book: 
           send={(value) => updateStartedDate(book.id, value)}
         />
       ) : (
-        <Hint>Başlangıç tarihi &quot;Okuyorum&quot;, &quot;Okuduklarım&quot; veya &quot;Yarım Bıraktıklarım&quot; durumunda girilir.</Hint>
+        <Hint>Başlangıç tarihi &quot;Okuyorum&quot;, &quot;Okudum&quot; veya &quot;Yarım bıraktım&quot; durumunda girilir.</Hint>
       )}
       {isRead ? (
         <SavedDateField
@@ -119,7 +119,7 @@ export function DateSection({ item, locked, ask, book }: SectionProps & { book: 
           send={(value) => updateFinishedDate(book.id, value)}
         />
       ) : (
-        <Hint>Bitiş tarihi yalnızca &quot;Okuduklarım&quot; durumunda girilir.</Hint>
+        <Hint>Bitiş tarihi yalnızca &quot;Okudum&quot; durumunda girilir.</Hint>
       )}
     </Section>
   );

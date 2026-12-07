@@ -20,13 +20,16 @@ public class BookService : IBookService
 
     private readonly IBookRepository _repo;
     private readonly IBookLookupService _lookupService;
+    private readonly IBookCoverFinder? _coverFinder;
 
     public BookService(
         IBookRepository repo,
-        IBookLookupService lookupService)
+        IBookLookupService lookupService,
+        IBookCoverFinder? coverFinder = null)
     {
         _repo = repo;
         _lookupService = lookupService;
+        _coverFinder = coverFinder;
     }
 
     public async Task<PagedResponse<BookResponse>> GetBooksAsync(
@@ -184,9 +187,12 @@ public class BookService : IBookService
         return true;
     }
 
+    // coverHint: kullanicinin arama sonucunda gordugu kapak. Kitabin kapagi yoksa (ve oneri dogrulanirsa)
+    // bu kapak kullanilir; boylece aramada gorunen kapak kitap eklenince kaybolmaz.
     public async Task<BookResponse> FindOrFetchByIsbnAsync(
         int userId,
-        string isbn)
+        string isbn,
+        string? coverHint = null)
     {
         if (userId <= 0)
         {
@@ -203,6 +209,14 @@ public class BookService : IBookService
 
         if (existingBook is not null)
         {
+            if (string.IsNullOrWhiteSpace(existingBook.CoverImageUrl)
+                && await VerifyCoverHintAsync(coverHint) is { } existingCover)
+            {
+                existingBook.CoverImageUrl = existingCover;
+                existingBook.CoverSearchedAt = null;
+                await _repo.UpdateAsync(existingBook);
+            }
+
             return ToResponse(existingBook);
         }
 
@@ -233,7 +247,8 @@ public class BookService : IBookService
             Isbn = normalizedIsbn,
 
             CoverImageUrl = NormalizeExternalCoverUrl(
-                externalBook.CoverImageUrl),
+                                externalBook.CoverImageUrl)
+                            ?? await VerifyCoverHintAsync(coverHint),
 
             Description = NormalizeExternalDescription(
                 externalBook.Description),
@@ -277,6 +292,16 @@ public class BookService : IBookService
             // Beklenmeyen hatayi gizleme.
             throw;
         }
+    }
+
+    private async Task<string?> VerifyCoverHintAsync(string? coverHint)
+    {
+        if (_coverFinder is null || string.IsNullOrWhiteSpace(coverHint))
+        {
+            return null;
+        }
+
+        return NormalizeExternalCoverUrl(await _coverFinder.VerifyCoverAsync(coverHint.Trim()));
     }
 
     // Manuel kitaplarda kapak URL dogrulamasi.

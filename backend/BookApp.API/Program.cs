@@ -15,6 +15,8 @@ using BookApp.Application.Interfaces;
 using BookApp.Infrastructure.Services;
 using BookApp.Application.Services;
 using BookApp.Infrastructure.Repositories;
+using BookApp.API.Services;
+using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -118,6 +120,30 @@ builder.Services.AddRateLimiter(options =>
                 AutoReplenishment = true
             }));
 
+    // Kapaksiz kitaplara kapak arama (her cagri 10 kitaba kadar dis servis istegi yapar): dakikada 3.
+    options.AddPolicy("CoverFill", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: GetRateLimitUserKey(context),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 3,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Kapak fotografi yukleme: dakikada 10.
+    options.AddPolicy("CoverUpload", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: GetRateLimitUserKey(context),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
     // ISBN aramasi: kullanici basina dakikada 20 istek.
     options.AddPolicy("IsbnSearch", context =>
         RateLimitPartition.GetFixedWindowLimiter(
@@ -168,6 +194,8 @@ builder.Services.AddScoped<IReadingGoalRepository, ReadingGoalRepository>();
 builder.Services.AddScoped<IReadingGoalService, ReadingGoalService>();
 builder.Services.AddScoped<IStatisticsRepository, StatisticsRepository>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
+builder.Services.AddScoped<IBookCoverService, BookCoverService>();
+builder.Services.AddSingleton<CoverImageStorage>();
 
 // 8) Infrastructure servisleri
 builder.Services.AddInfrastructureServices();
@@ -236,6 +264,14 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
 }
+
+// Kullanicilarin kapak fotograflari (/covers/<dosya>). Dosya adlari tahmin edilemez (GUID).
+var coverStorage = app.Services.GetRequiredService<CoverImageStorage>();
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(coverStorage.Directory),
+    RequestPath = CoverImageStorage.RequestPath
+});
 
 app.UseRouting();
 

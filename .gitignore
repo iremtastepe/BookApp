@@ -61,3 +61,6 @@ secrets.json
 *.p12
 .idea/
 .claude/settings.local.json
+
+# Kullanicilarin yukledigi kapak fotograflari
+**/wwwroot/covers/

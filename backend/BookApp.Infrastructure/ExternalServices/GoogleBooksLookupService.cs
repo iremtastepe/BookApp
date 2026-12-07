@@ -104,7 +104,7 @@ public class GoogleBooksLookupService : IBookLookupService
                 // Google Books bazen http döndürür, frontend'de mixed content hatası olmasın diye https yapıyoruz
                 if (!string.IsNullOrEmpty(coverUrl))
                 {
-                    coverUrl = coverUrl.Replace("http://", "https://");
+                    coverUrl = coverUrl.Replace("http://", "https://").Replace("&edge=curl", ""); // edge=curl: sayfa kivrigi efekti
                 }
             }
         }

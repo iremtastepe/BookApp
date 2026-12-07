@@ -84,7 +84,7 @@ public class ReadingGoalService : IReadingGoalService
                 BookId = ub.BookId,
                 Title = ub.Book.Title,
                 Author = ub.Book.Author,
-                CoverImageUrl = ub.Book.CoverImageUrl,
+                CoverImageUrl = ub.CustomCoverUrl ?? ub.Book.CoverImageUrl,
                 FinishedYear = ub.FinishedYear,
                 FinishedMonth = ub.FinishedMonth,
                 FinishedDay = ub.FinishedDay,

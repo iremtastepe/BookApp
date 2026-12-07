@@ -126,7 +126,7 @@ public class GoogleBooksSearchService : IExternalBookSearchProvider
         string? cover = null;
         if (info.TryGetProperty("imageLinks", out var imageLinks) && imageLinks.ValueKind == JsonValueKind.Object)
         {
-            cover = GetString(imageLinks, "thumbnail")?.Replace("http://", "https://");
+            cover = GetString(imageLinks, "thumbnail")?.Replace("http://", "https://").Replace("&edge=curl", "");
         }
 
         int? year = null;

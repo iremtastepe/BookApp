@@ -14,6 +14,10 @@ public class Book
     public int? PublishedYear { get; set; }
     public string? Genre { get; set; }
 
+    // Kapak bulucunun bu kitap icin en son bos dondugu zaman (UTC). Ayni kitap icin dis servislere
+    // her seferinde tekrar gidilmesin diye; kapak bulununca null olur.
+    public DateTime? CoverSearchedAt { get; set; }
+
     // 7.4-C.5: Ortak katalog olusturucu bilgileri
     public int? CreatedByUserId { get; set; }
     public DateTime? CreatedAt { get; set; }

@@ -14,7 +14,7 @@ export function OpinionSection({ item, locked, ask, book }: SectionProps & { boo
   if (book.status !== ReadingStatus.Read) {
     return (
       <Section title="Favori, puan ve yorum">
-        <Hint>Bu bölüm yalnızca &quot;Okuduklarım&quot; durumundaki kitaplarda kullanılır.</Hint>
+        <Hint>Bu bölüm yalnızca &quot;Okudum&quot; durumundaki kitaplarda kullanılır.</Hint>
       </Section>
     );
   }

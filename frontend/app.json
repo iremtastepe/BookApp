@@ -37,8 +37,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Lunera, kitabın ISBN barkodunu taramak için kameranı kullanır.",
+          "cameraPermission": "Lunera, kitabın ISBN barkodunu taramak ve kapağının fotoğrafını çekmek için kameranı kullanır.",
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Lunera, kitabın kapağı için galerinden fotoğraf seçmene izin verir.",
+          "cameraPermission": "Lunera, kitabın ISBN barkodunu taramak ve kapağının fotoğrafını çekmek için kameranı kullanır."
         }
       ],
       "@react-native-community/datetimepicker"

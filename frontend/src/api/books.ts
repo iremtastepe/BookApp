@@ -23,8 +23,12 @@ import {
 
 // ISBN ile kitap bul. Katalogda yoksa backend Google Books / Open Library'den getirip katalaga da kaydeder.
 // Hatalar: 400 gecersiz ISBN, 404 bulunamadi, 503 dis servisler kapali, 429 cok fazla istek.
-export const searchByIsbn = (isbn: string) =>
-  api.get<BookResponse>(`/api/Books/search-by-isbn?isbn=${encodeURIComponent(isbn.trim())}`);
+// `cover`: arama sonucunda gorulen kapak. Kitabin kendi kapagi yoksa backend dogrulayip bu kapagi saklar.
+export const searchByIsbn = (isbn: string, cover?: string | null) =>
+  api.get<BookResponse>(
+    `/api/Books/search-by-isbn?isbn=${encodeURIComponent(isbn.trim())}` +
+      (cover ? `&cover=${encodeURIComponent(cover)}` : ''),
+  );
 
 // Baslik / yazar ile arama: once kendi katalogumuz, sonra Google Books ve Open Library.
 // Hicbir kayit olusturmaz; ISBN'siz sonuclar gelmez. Hatalar: 400 (en az 2 karakter), 429, 503.
@@ -35,10 +39,11 @@ export const searchOnline = (query: string) =>
 export const getBook = (id: number) => api.get<BookResponse>(`/api/Books/${id}`);
 
 // Arama sonucundan kitabin katalog id'sini verir. Kitap zaten katalogdaysa ag istegi yapmaz; degilse
-// ISBN ile katalaga alir (search-by-isbn kaydi olusturur) ve onun id'sini dondurur.
+// ISBN ile katalaga alir (search-by-isbn kaydi olusturur) ve onun id'sini dondurur. Sonuctaki kapak da
+// gonderilir: aramada gorulen kapak (baska baskidan odunc olsa bile) kitapliga eklendiginde de gorunur.
 export async function resolveBookId(result: BookSearchResult): Promise<number> {
-  if (result.inCatalog && result.bookId !== null) return result.bookId;
-  return (await searchByIsbn(result.isbn)).id;
+  if (result.inCatalog && result.bookId !== null && !result.coverImageUrl) return result.bookId;
+  return (await searchByIsbn(result.isbn, result.coverImageUrl)).id;
 }
 
 // Manuel kitap olustur (ortak kataloga eklenir). Hatalar: 400 dogrulama, 409 ISBN zaten kayitli, 429.

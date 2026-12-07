@@ -6,11 +6,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '../components/AppButton';
 import { BackButton } from '../components/BackButton';
 import { Confirmation, ConfirmDialog } from '../components/book/ConfirmDialog';
+import { CoverEditor } from '../components/book/CoverEditor';
 import { DateSection } from '../components/book/DateSection';
 import { OpinionSection } from '../components/book/OpinionSection';
 import { PageSection } from '../components/book/PageSection';
+import { Notice } from '../components/book/parts';
+import { StatusPill } from '../components/book/StatusPill';
 import { StatusSection } from '../components/book/StatusSection';
-import { BookCover } from '../components/BookCover';
 import { useLibraryItem } from '../hooks/useLibraryItem';
 import { colors, fonts } from '../theme/colors';
 
@@ -24,7 +26,10 @@ export default function LibraryBookScreen() {
   const item = useLibraryItem(Number(id));
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [expanded, setExpanded] = useState(false);
+  // Durum secimi yalnizca baslik altindaki durum dugmesine dokununca acilir.
+  const [statusOpen, setStatusOpen] = useState(false);
   const { record, book } = item;
+  const factLine = record === null ? '' : facts(book?.genre ?? null, record.pageCount);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/library'));
 
@@ -68,14 +73,28 @@ export default function LibraryBookScreen() {
 
           <View style={styles.hero}>
             <View style={styles.heroRow}>
-              <BookCover title={record.title} uri={record.coverImageUrl} width={86} height={129} radius={8} fontSize={11} />
+              <CoverEditor
+                item={item}
+                locked={record.archivedAt !== null}
+                ask={setConfirmation}
+                book={record}
+                width={86}
+                height={129}
+              />
               <View style={styles.heroTexts}>
                 <Text style={styles.title}>{record.title}</Text>
                 <Text style={styles.author}>{record.author}</Text>
+                {factLine !== '' ? <Text style={styles.fact}>{factLine}</Text> : null}
                 {book?.isbn ? <Text style={styles.fact}>ISBN {book.isbn}</Text> : null}
-                {book?.genre ? <Text style={styles.fact}>Tür: {book.genre}</Text> : null}
+                <StatusPill
+                  status={record.status}
+                  open={statusOpen}
+                  onPress={() => setStatusOpen((open) => !open)}
+                  disabled={record.archivedAt !== null}
+                />
               </View>
             </View>
+            <Notice item={item} field="cover" />
             {book?.description ? (
               <View style={styles.description}>
                 <Text style={styles.descriptionText} numberOfLines={expanded ? undefined : 3}>
@@ -91,7 +110,15 @@ export default function LibraryBookScreen() {
           </View>
 
           {/* key={record.status}: durum değişince kaydedilmemiş taslaklar bırakılır. */}
-          <StatusSection item={item} locked={record.archivedAt !== null} ask={setConfirmation} book={record} />
+          {statusOpen ? (
+            <StatusSection
+              item={item}
+              locked={record.archivedAt !== null}
+              ask={setConfirmation}
+              book={record}
+              onSaved={() => setStatusOpen(false)}
+            />
+          ) : null}
           <PageSection
             key={`pages-${record.status}`}
             item={item}
@@ -119,6 +146,11 @@ export default function LibraryBookScreen() {
       <ConfirmDialog request={confirmation} onClose={() => setConfirmation(null)} />
     </SafeAreaView>
   );
+}
+
+// "Roman · 724 sayfa"; bilinmeyenler atlanir.
+function facts(genre: string | null, pageCount: number | null): string {
+  return [genre, pageCount !== null ? `${pageCount} sayfa` : null].filter(Boolean).join(' · ');
 }
 
 const styles = StyleSheet.create({

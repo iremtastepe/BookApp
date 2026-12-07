@@ -1,10 +1,13 @@
 using System.Security.Claims;
+using BookApp.API.Services;
 using BookApp.Application.DTOs.Books;
 using BookApp.Application.DTOs.Library;
 using BookApp.Application.Exceptions;
 using BookApp.Application.Interfaces;
+using BookApp.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace BookApp.API.Controllers;
 
@@ -317,6 +320,90 @@ public class LibraryController : ControllerBase
         catch (ArgumentException ex)
         {
             return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Kitaplıktaki kapaksız kitaplar için Google Books / Open Library'de (aynı eserin başka baskıları dahil)
+    /// kapak arar. Bir çağrıda en fazla 10 kitap; bulunamayan kitap 7 gün tekrar aranmaz.
+    /// POST /api/Library/covers/fill  ->  { "found": 3 }
+    /// </summary>
+    [HttpPost("covers/fill")]
+    [EnableRateLimiting("CoverFill")]
+    public async Task<ActionResult> FillMissingCovers([FromServices] IBookCoverService coverService, CancellationToken cancellationToken)
+    {
+        var found = await coverService.FillMissingCoversAsync(GetUserId(), cancellationToken);
+        return Ok(new { found });
+    }
+
+    /// <summary>
+    /// Kullanıcının kendi kapak fotoğrafını yükler (multipart/form-data, alan adı "file"; JPEG, PNG veya WebP,
+    /// en fazla 5 MB). Yalnızca bu kullanıcının kitaplığında görünür; varsa önceki fotoğrafın yerine geçer.
+    /// PUT /api/Library/5/cover
+    /// </summary>
+    [HttpPut("{id}/cover")]
+    [EnableRateLimiting("CoverUpload")]
+    [RequestSizeLimit(CoverImageStorage.MaxBytes + 1024 * 1024)]
+    public async Task<ActionResult<UserBookDto>> UploadCover(
+        int id,
+        IFormFile? file,
+        [FromServices] IBookCoverService coverService,
+        [FromServices] CoverImageStorage storage,
+        CancellationToken cancellationToken)
+    {
+        if (file is null)
+        {
+            return BadRequest(new { message = "Fotoğraf seçilmedi." });
+        }
+
+        string url;
+        try
+        {
+            url = await storage.SaveAsync(file, cancellationToken);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+
+        try
+        {
+            var (book, previous) = await coverService.SetCustomCoverAsync(GetUserId(), id, url);
+            storage.Delete(previous);
+            return Ok(book);
+        }
+        catch (Exception ex) when (ex is KeyNotFoundException or ArchivedUserBookException or UserBookConcurrencyException)
+        {
+            storage.Delete(url);
+            return ex is KeyNotFoundException
+                ? NotFound(new { message = ex.Message })
+                : Conflict(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Kullanıcının kapak fotoğrafını kaldırır; katalog kapağı (varsa) yeniden görünür.
+    /// DELETE /api/Library/5/cover
+    /// </summary>
+    [HttpDelete("{id}/cover")]
+    public async Task<ActionResult<UserBookDto>> RemoveCover(
+        int id,
+        [FromServices] IBookCoverService coverService,
+        [FromServices] CoverImageStorage storage)
+    {
+        try
+        {
+            var (book, previous) = await coverService.SetCustomCoverAsync(GetUserId(), id, null);
+            storage.Delete(previous);
+            return Ok(book);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (Exception ex) when (ex is ArchivedUserBookException or UserBookConcurrencyException)
+        {
+            return Conflict(new { message = ex.Message });
         }
     }
 }

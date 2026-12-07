@@ -26,7 +26,7 @@ public class StatisticsRepository : IStatisticsRepository
         BookId = ub.BookId,
         Title = ub.Book.Title,
         Author = ub.Book.Author,
-        CoverImageUrl = ub.Book.CoverImageUrl,
+        CoverImageUrl = ub.CustomCoverUrl ?? ub.Book.CoverImageUrl,
         Rating = ub.Rating!.Value,
         FinishedYear = ub.FinishedYear,
         FinishedMonth = ub.FinishedMonth,

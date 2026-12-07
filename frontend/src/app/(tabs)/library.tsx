@@ -1,10 +1,11 @@
 ﻿import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   allBooksByFilter,
+  fillMissingCovers,
   FilterKey,
   filterOption,
   LibraryFilters,
@@ -23,6 +24,9 @@ import { colors, fonts } from '../../theme/colors';
 const SCREEN_PADDING = 16;
 // Aramada her tuşta istek atılmasın diye yazma bittikten sonra beklenen süre.
 const SEARCH_DELAY_MS = 350;
+
+// Uygulama açık kaldığı sürece bir kez: kitaplıktaki kapaksız kitaplara sunucuda kapak aranır (sessizce).
+let coverFillStarted = false;
 
 // Kitaplığım: "Raflarım" (duruma göre raflar) ve "Tüm Kitaplarım" (tek kitaplık). İki alan da raf veya
 // liste görünümünde açılır; filtre / arama / sıralama seçimleri ortaktır. Kitaba dokununca yönetim ekranı açılır.
@@ -74,6 +78,23 @@ export default function LibraryScreen() {
     ? active.filter((shelf) => shelf.items === null || shelf.items.length > 0 || shelf.error !== null)
     : active;
   const nothingFound = hideEmpty && visible.length === 0;
+
+  // Kapak araması bitince görünen raflar yeniden yüklenir (bulunan kapaklar görünsün).
+  const activeRef = useRef(active);
+  useEffect(() => {
+    activeRef.current = active;
+  });
+  useEffect(() => {
+    if (coverFillStarted) return;
+    coverFillStarted = true;
+    fillMissingCovers()
+      .then(({ found }) => {
+        if (found > 0) void Promise.all(activeRef.current.map((shelf) => shelf.reload()));
+      })
+      .catch(() => {
+        coverFillStarted = false; // sonraki açılışta yeniden denenir
+      });
+  }, []);
 
   const [refreshing, setRefreshing] = useState(false);
   async function handleRefresh() {

@@ -12,7 +12,14 @@ import { Hint, Notice, SaveButton, Section, SectionProps } from './parts';
 
 // Okuma durumu. "Okudum" bitis tarihi istedigi icin once tarih sorulur; veri silen veya uzerine yazan
 // gecislerde once onay penceresi acilir.
-export function StatusSection({ item, locked, ask, book }: SectionProps & { book: UserBookDto }) {
+// onSaved: durum kaydedilince cagrilir (yonetim ekrani secimi kapatir).
+export function StatusSection({
+  item,
+  locked,
+  ask,
+  book,
+  onSaved,
+}: SectionProps & { book: UserBookDto; onSaved?: () => void }) {
   // null: Okudum'a gecis hazirligi yok.
   const [finish, setFinish] = useState<DateChoice | null>(null);
   const started = startedOf(book);
@@ -24,7 +31,10 @@ export function StatusSection({ item, locked, ask, book }: SectionProps & { book
         () => updateStatus(book.id, next, extra),
         (updated) => `Durum "${readingStatusLabels[updated.status]}" olarak kaydedildi.`,
       );
-      if (ok) setFinish(null);
+      if (ok) {
+        setFinish(null);
+        onSaved?.();
+      }
     };
 
     const losses = statusChangeLosses(book, next);
@@ -37,7 +47,7 @@ export function StatusSection({ item, locked, ask, book }: SectionProps & { book
       lines: [
         ...losses,
         ...(book.status === ReadingStatus.Read && hasStoredOpinion(book)
-          ? ['Favori, puan ve yorum saklanır; kitap tekrar "Okuduklarım" durumuna alınınca geri görünür.']
+          ? ['Favori, puan ve yorum saklanır; kitap tekrar "Okudum" durumuna alınınca geri görünür.']
           : []),
       ],
       confirmLabel: 'Değiştir',
@@ -90,14 +100,14 @@ export function StatusSection({ item, locked, ask, book }: SectionProps & { book
               disabled={item.saving !== null}
             />
           </View>
-          <SaveButton item={item} field="status" label="Okuduklarım olarak kaydet" onPress={markRead} />
+          <SaveButton item={item} field="status" label="Okudum olarak kaydet" onPress={markRead} />
           <Text style={styles.cancel} onPress={() => setFinish(null)} accessibilityRole="button">
             Vazgeç
           </Text>
         </View>
       ) : null}
       {book.status !== ReadingStatus.Read && hasStoredOpinion(book) ? (
-        <Hint>Bu kitabın favori, puan veya yorum bilgisi saklı; &quot;Okuduklarım&quot; durumunda yeniden görünür.</Hint>
+        <Hint>Bu kitabın favori, puan veya yorum bilgisi saklı; &quot;Okudum&quot; durumunda yeniden görünür.</Hint>
       ) : null}
       <Notice item={item} field="status" />
     </Section>

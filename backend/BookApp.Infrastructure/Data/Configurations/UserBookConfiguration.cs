@@ -11,6 +11,8 @@ public class UserBookConfiguration : IEntityTypeConfiguration<UserBook>
     public void Configure(EntityTypeBuilder<UserBook> builder)
 
     {
+        builder.Property(ub => ub.CustomCoverUrl).HasMaxLength(200);
+
         builder.ToTable("UserBooks", t =>
         {
             // 1. Tarih Hiyerarşisi: Yıl yoksa ay veya gün olamaz; ay yoksa gün olamaz

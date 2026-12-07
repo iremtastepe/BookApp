@@ -2,6 +2,8 @@
 // Durum, baslangic tarihi ve puan/yorum cagrilari api/books.ts icindedir (ekleme akisiyla ortak).
 // Hatalar: 400 dogrulama, 404 kayit yok, 409 arsivli veya kayit bu arada degismis.
 
+import { File } from 'expo-file-system';
+
 import { LocalDate, PartialDate } from '../utils/dates';
 import { partialPayload } from './books';
 import { api } from './client';
@@ -12,6 +14,20 @@ import {
   UpdateProgressRequest,
   UserBookDto,
 } from './types';
+
+// Kullanicinin kendi kapak fotografi (yalnizca onun kitapliginda gorunur). JPEG / PNG / WebP, en fazla 5 MB.
+// Hatalar: 400 gecersiz dosya, 404, 409 arsivli, 429.
+export function uploadCover(id: number, photo: { uri: string; mimeType?: string | null; fileName?: string | null }) {
+  const form = new FormData();
+  // Expo'nun fetch'i React Native'in { uri, name, type } dosya nesnesini desteklemez ("Sunucuya baglanilamadi"
+  // gibi gorunen bir hataya duser). Dosya, Blob arayuzunu uygulayan expo-file-system File'i olarak eklenir;
+  // sunucu turu dosyanin iceriginden anlar.
+  form.append('file', new File(photo.uri) as unknown as Blob, photo.fileName ?? 'kapak.jpg');
+  return api.put<UserBookDto>(`/api/Library/${id}/cover`, form);
+}
+
+// Kullanicinin fotografini kaldirir; katalog kapagi (varsa) geri gelir.
+export const removeCover = (id: number) => api.delete<UserBookDto>(`/api/Library/${id}/cover`);
 
 export const getLibraryItem = (id: number) => api.get<UserBookDto>(`/api/Library/${id}`);
 

@@ -37,6 +37,9 @@ namespace BookApp.Infrastructure.Migrations
                     b.Property<string>("CoverImageUrl")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("CoverSearchedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -228,6 +231,10 @@ namespace BookApp.Infrastructure.Migrations
 
                     b.Property<int?>("CurrentPage")
                         .HasColumnType("integer");
+
+                    b.Property<string>("CustomCoverUrl")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<DateTime?>("DidNotFinishAt")
                         .HasColumnType("timestamp with time zone");

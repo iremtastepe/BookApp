@@ -101,6 +101,10 @@ public class UserBook
     // Kullanıcının sahip olduğu nüshanın bağımsız sayfa sayısı (ortak katalogdan bağımsız yönetilir)
     public int? PageCount { get; set; }
 
+    // Kullanicinin kendi cektigi / sectigi kapak fotografi ("/covers/<dosya>"). Yalnizca bu kullaniciya
+    // gorunur; ortak katalogdaki kapagi degistirmez. Doluysa katalog kapaginin yerine gosterilir.
+    public string? CustomCoverUrl { get; set; }
+
     // 7.4-C.3 (R4): PostgreSQL xmin optimistic concurrency token
     public uint Version { get; set; }
 

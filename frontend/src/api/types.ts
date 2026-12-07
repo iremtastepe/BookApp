@@ -36,12 +36,13 @@ export const ReadingStatus = {
 
 export type ReadingStatus = (typeof ReadingStatus)[keyof typeof ReadingStatus];
 
+// Tek bir kitabin durumu ("Okudum"). Raf / filtre adlari cogul ve api/library.ts'tedir.
 export const readingStatusLabels: Record<ReadingStatus, string> = {
   [ReadingStatus.NotStarted]: 'Okumadım',
   [ReadingStatus.Reading]: 'Okuyorum',
-  [ReadingStatus.NextUp]: 'Sıradakiler',
-  [ReadingStatus.Read]: 'Okuduklarım',
-  [ReadingStatus.DidNotFinish]: 'Yarım Bıraktıklarım',
+  [ReadingStatus.NextUp]: 'Sırada',
+  [ReadingStatus.Read]: 'Okudum',
+  [ReadingStatus.DidNotFinish]: 'Yarım bıraktım',
 };
 
 // Kitap eklerken secilebilen durumlar.
@@ -166,7 +167,8 @@ export type UserBookDto = {
   bookId: number;
   title: string;
   author: string;
-  coverImageUrl: string | null;
+  coverImageUrl: string | null; // kullanicinin fotografi varsa o ("/covers/..."), yoksa katalog kapagi
+  hasCustomCover: boolean; // kapak kullanicinin kendi fotografi mi
   status: ReadingStatus;
   isFavorite: boolean;
   rating: number | null;

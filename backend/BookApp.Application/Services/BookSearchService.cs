@@ -79,6 +79,8 @@ public class BookSearchService : IBookSearchService
         // 2) Dis kaynaklar, sirayla (Google Books, sonra Open Library). Biri hata verirse digerine devam edilir.
         var anySucceeded = false;
         var newExternalCount = 0;
+        // Listeye girsin girmesin, kapagi olan tum dis sonuclar: kapaksiz baskilara kapak odunc vermek icin.
+        var coverPool = new List<(string Title, string Author, string? Isbn, string Cover)>();
 
         foreach (var provider in _providers)
         {
@@ -94,6 +96,11 @@ public class BookSearchService : IBookSearchService
 
                 foreach (var external in found)
                 {
+                    if (!string.IsNullOrWhiteSpace(external.CoverImageUrl))
+                    {
+                        coverPool.Add((external.Title, external.Author, TryNormalizeIsbn(external.Isbn), external.CoverImageUrl));
+                    }
+
                     if (results.Count >= MaxResults)
                     {
                         break;
@@ -126,6 +133,8 @@ public class BookSearchService : IBookSearchService
             }
         }
 
+        BorrowCovers(results, coverPool);
+
         // Dis kaynak tanimli ama hicbiri yanit vermediyse kullanici bunu bilmeli.
         var externalUnavailable = _providers.Count > 0 && !anySucceeded;
 
@@ -143,6 +152,30 @@ public class BookSearchService : IBookSearchService
             ExternalUnavailable = externalUnavailable
         };
     }
+
+    // Kapagi olmayan sonuca, ayni eserin kapakli baska bir baskisinin kapagi verilir
+    // (orn. "Lordlar ve Varisler"in yedi baskisindan yalnizca birinin kapagi var).
+    // Hala kapagi yoksa Open Library'nin ISBN kapak adresi verilir: kapak yoksa adres 404 doner ve uygulama
+    // yer tutucuyu gosterir (ek sunucu istegi yok). Kitap eklenirken bu adres dogrulanmadan saklanmaz.
+    private static void BorrowCovers(
+        List<BookSearchResultDto> results,
+        List<(string Title, string Author, string? Isbn, string Cover)> coverPool)
+    {
+        foreach (var result in results.Where(r => string.IsNullOrWhiteSpace(r.CoverImageUrl)))
+        {
+            var match = coverPool.FirstOrDefault(candidate => candidate.Isbn == result.Isbn);
+            if (match.Cover is null)
+            {
+                match = coverPool.FirstOrDefault(candidate =>
+                    BookMatch.IsSameWork(result.Title, result.Author, candidate.Title, candidate.Author));
+            }
+
+            result.CoverImageUrl = match.Cover ?? OpenLibraryIsbnCover(result.Isbn);
+        }
+    }
+
+    public static string OpenLibraryIsbnCover(string isbn) =>
+        $"https://covers.openlibrary.org/b/isbn/{Uri.EscapeDataString(isbn)}-M.jpg?default=false";
 
     private static string? TryNormalizeIsbn(string? isbn)
     {

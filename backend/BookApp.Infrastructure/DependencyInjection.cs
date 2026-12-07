@@ -27,6 +27,9 @@ public static class DependencyInjection
         // Şefimizi (Hybrid) asıl aranılan kitap servisi (IBookLookupService) olarak kaydediyoruz
         services.AddScoped<IBookLookupService, HybridBookLookupService>();
 
+        // Kapagi olmayan kitaplar icin ayni eserin baska baskilarinda kapak arar.
+        services.AddScoped<IBookCoverFinder, BookCoverFinder>();
+
         // Başlık/yazar ile arama sağlayıcıları. Kayıt sırası arama sırasıdır: önce Google Books, sonra Open Library.
         services.AddScoped<IExternalBookSearchProvider, GoogleBooksSearchService>();
         services.AddScoped<IExternalBookSearchProvider, OpenLibrarySearchService>();

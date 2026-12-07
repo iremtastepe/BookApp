@@ -38,6 +38,8 @@ function RootNavigator() {
         <Stack.Screen name="add-book" />
         <Stack.Screen name="scan-isbn" />
         <Stack.Screen name="book-details" />
+        <Stack.Screen name="manual-book" />
+        <Stack.Screen name="cover-crop" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="library-book" />
       </Stack.Protected>
     </Stack>

@@ -23,6 +23,8 @@ import {
   PartialAddError,
   validateAddDetails,
 } from '../api/books';
+import { uploadCover } from '../api/libraryItem';
+import { clearAddCover, getAddCover } from '../utils/coverPhoto';
 import { AddableStatus, ReadingStatus } from '../api/types';
 import { AppButton } from '../components/AppButton';
 import { BackButton } from '../components/BackButton';
@@ -55,13 +57,15 @@ function messageOf(e: unknown): string {
 const formatRating = (rating: number) => String(rating).replace('.', ',');
 
 // Ortak kitap detay / ekleme ekranı. Kitap Ekle (arama) ve ISBN Tara (barkod) akışlarının ikisi de buraya gelir:
-// /book-details?bookId=<katalog id>.
+// /book-details?bookId=<katalog id>. Elle ekleme ekranında kapak fotoğrafı seçildiyse (utils/coverPhoto'da
+// bellekte durur) kitap kitaplığa eklenince bu fotoğraf kullanıcının kapağı olarak yüklenir.
 //
 // Akış: kullanıcı kitabı görür -> okuma durumu "Okumadım" seçili gelir, isterse değiştirir
 // -> yalnızca o duruma ait alanlar açılır (tarihler; Okudum'da puan/yorum) -> kitaplığına ekler.
 export default function BookDetailsScreen() {
   const { bookId } = useLocalSearchParams<{ bookId?: string }>();
   const id = Number(bookId);
+  const [photo] = useState(() => getAddCover(id));
   const insets = useSafeAreaInsets();
 
   // Önceki ekrandaki ISBN alanının klavyesi açık kalmış olabilir (örn. "Ara" düğmesine dokunulduğunda
@@ -178,9 +182,26 @@ export default function BookDetailsScreen() {
     setError('');
     try {
       // Tamamlanan adımlar (özellikle kitabı ekleyen POST) progress sayesinde tekrar yapılmaz.
-      await addBookWithDetails(book.id, details, progress);
+      const added = await addBookWithDetails(book.id, details, progress);
       setPartial(null);
-      setSuccess({ title: book.title, text: summary(details), extra: ratingSummary(), cover: book.coverImageUrl });
+
+      // Kitap kitaplıkta; fotoğraf yüklenemezse ekleme yine başarılıdır, kullanıcı kapağı sonra ekleyebilir.
+      let photoNote: string | null = null;
+      if (photo !== null) {
+        try {
+          await uploadCover(added.id, photo);
+          clearAddCover(id);
+        } catch (e) {
+          photoNote = `Kapak fotoğrafı yüklenemedi (${messageOf(e)}). Kitabın sayfasında kapağa dokunarak tekrar ekleyebilirsin.`;
+        }
+      }
+
+      setSuccess({
+        title: book.title,
+        text: summary(details),
+        extra: [ratingSummary(), photoNote].filter((line): line is string => line !== null).join('\n') || null,
+        cover: photo !== null && photoNote === null ? photo.uri : book.coverImageUrl,
+      });
     } catch (e) {
       if (e instanceof PartialAddError) {
         // Kitap kitaplığa eklendi, sonraki adım başarısız: kaldığı yerden devam edilecek.
@@ -318,7 +339,7 @@ export default function BookDetailsScreen() {
             <View style={styles.coverShadow}>
               <BookCover
                 title={book.title}
-                uri={book.coverImageUrl}
+                uri={photo?.uri ?? book.coverImageUrl}
                 width={78}
                 height={117}
                 radius={8}

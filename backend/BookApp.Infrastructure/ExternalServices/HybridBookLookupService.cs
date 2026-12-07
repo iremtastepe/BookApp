@@ -8,14 +8,32 @@ public class HybridBookLookupService : IBookLookupService
 {
     private readonly GoogleBooksLookupService _googleService;
     private readonly OpenLibraryLookupService _openLibraryService;
+    private readonly IBookCoverFinder _coverFinder;
 
-    public HybridBookLookupService(GoogleBooksLookupService googleService, OpenLibraryLookupService openLibraryService)
+    public HybridBookLookupService(
+        GoogleBooksLookupService googleService,
+        OpenLibraryLookupService openLibraryService,
+        IBookCoverFinder coverFinder)
     {
         _googleService = googleService;
         _openLibraryService = openLibraryService;
+        _coverFinder = coverFinder;
     }
 
     public async Task<ExternalBookDto?> SearchByIsbnAsync(string isbn)
+    {
+        var result = await FindAsync(isbn);
+
+        // Bulunan baskinin kapagi yoksa ayni eserin baska bir baskisinin kapagi aranir (Turkce baskilarda sik).
+        if (result is not null && string.IsNullOrEmpty(result.CoverImageUrl))
+        {
+            result.CoverImageUrl = await _coverFinder.FindCoverAsync(result.Title, result.Author, isbn);
+        }
+
+        return result;
+    }
+
+    private async Task<ExternalBookDto?> FindAsync(string isbn)
     {
         // 1. Önce Google Books'a sor. Hata verirse hemen çökmüyoruz, hatayı saklayıp Open Library'ye düşeceğiz.
         ExternalBookDto? googleResult = null;

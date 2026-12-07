@@ -1,6 +1,6 @@
 // Backend'e tum istekler buradan gecer. Dis kutuphane yok, duz fetch.
 //
-// - JSON gonderir/alir
+// - JSON gonderir/alir; FormData govdesi (dosya yukleme) oldugu gibi gider
 // - Token varsa "Authorization: Bearer ..." ekler
 // - Zaman asimi ve ag hatalarini ApiError(status 0) yapar
 // - Sunucu hatalarini ApiError'a cevirir ({ message } ve { message, errors } bicimleri)
@@ -26,7 +26,9 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData'da Content-Type (multipart sinir degeriyle) fetch tarafindan konur.
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   const sentToken = authToken;
   if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
 
@@ -38,11 +40,13 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal: controller.signal,
     });
-  } catch {
+  } catch (e) {
     const timedOut = controller.signal.aborted;
+    // Gercek sebep gelistirme konsolunda gorunsun (ag hatasi disinda, ornegin govde hazirlanamadiysa).
+    if (__DEV__ && !timedOut) console.warn(`[api] ${method} ${path} gönderilemedi:`, e);
     throw new ApiError(
       0,
       timedOut

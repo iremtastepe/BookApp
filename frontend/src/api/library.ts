@@ -125,5 +125,9 @@ export function libraryPath(statuses: ReadingStatus[], filters: LibraryFilters, 
   return `/api/Library?${params.join('&')}`;
 }
 
+// Kitapliktaki kapaksiz kitaplara Google Books / Open Library'de (ayni eserin baska baskilari dahil) kapak arar.
+// Bir cagrida en fazla 10 kitap; bulunamayan kitap sunucuda 7 gun tekrar aranmaz. Bulunan kapak sayisini doner.
+export const fillMissingCovers = () => api.post<{ found: number }>('/api/Library/covers/fill');
+
 export const fetchLibraryPage = (statuses: ReadingStatus[], filters: LibraryFilters, page: number) =>
   api.get<PagedResponse<UserBookDto>>(libraryPath(statuses, filters, page));

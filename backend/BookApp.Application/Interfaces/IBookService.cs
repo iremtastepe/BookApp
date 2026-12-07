@@ -9,5 +9,5 @@ public interface IBookService
     Task<BookResponse> CreateAsync(int userId, CreateBookRequest request);
     Task<BookResponse?> UpdateAsync(int id, UpdateBookRequest request);
     Task<bool> DeleteAsync(int id);
-    Task<BookResponse> FindOrFetchByIsbnAsync(int userId, string isbn);
+    Task<BookResponse> FindOrFetchByIsbnAsync(int userId, string isbn, string? coverHint = null);
 }

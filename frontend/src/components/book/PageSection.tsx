@@ -6,7 +6,7 @@ import { ReadingStatus, UserBookDto } from '../../api/types';
 import { colors, fonts } from '../../theme/colors';
 import { MAX_PAGE_COUNT, parsePage, progressText } from '../../utils/bookManage';
 import { todayLocal } from '../../utils/dates';
-import { ProgressBar } from '../ProgressBar';
+import { ReadingProgressCard } from './ReadingProgressCard';
 import { Hint, Notice, SaveButton, Section, SectionProps } from './parts';
 
 type FieldProps = SectionProps & {
@@ -77,64 +77,76 @@ export function PageSection({ item, locked, ask, book }: SectionProps & { book: 
   const currentFixed = isRead && book.pageCount !== null;
   const shared = { item, locked, ask };
 
+  // Okunan sayfa degistirilebiliyorsa soru olarak sorulur (okurken en sik kullanilan alan).
+  const asking = !currentFixed && !isRead && !locked;
+
   return (
     <Section title="Sayfa ve ilerleme">
-      <Text style={styles.summary}>{progressText(book)}</Text>
-      {book.pageCount !== null && book.progressPercentage !== null ? (
-        <ProgressBar percent={Math.min(100, book.progressPercentage)} color={colors.secondary} />
-      ) : null}
+      <ReadingProgressCard book={book} />
 
-      <PageField
-        {...shared}
-        field="pageCount"
-        label="Toplam sayfa"
-        saved={book.pageCount}
-        min={1}
-        max={MAX_PAGE_COUNT}
-        editable
-        clearWarning="Toplam sayfa bilinmiyor olur ve ilerleme yüzdesi gösterilemez."
-        validate={(value) =>
-          value !== null && !isRead && book.currentPage !== null && value < book.currentPage
-            ? `Toplam sayfa, okunan sayfadan (${book.currentPage}) küçük olamaz.`
-            : null
-        }
-        send={(value) => updatePageCount(book.id, value)}
-      />
-      {isRead ? <Hint>&quot;Okuduklarım&quot; durumunda okunan sayfa, toplam sayfaya eşitlenir.</Hint> : null}
+      <View style={styles.card}>
+        <PageField
+          {...shared}
+          field="currentPage"
+          label={asking ? 'Kaçıncı sayfadasın?' : 'Okunan sayfa'}
+          saved={book.currentPage}
+          min={0}
+          max={book.pageCount ?? 1000000}
+          editable={!currentFixed}
+          clearWarning="Kayıtlı sayfa ilerlemesi silinir."
+          send={(value) => updateProgress(book.id, value, todayLocal())}
+          successText={(updated) =>
+            updated.status === book.status
+              ? 'Kaydedildi.'
+              : updated.status === ReadingStatus.Read
+                ? 'Son sayfaya ulaştın: kitap "Okudum" durumuna geçti.'
+                : 'Kaydedildi: kitap "Okuyorum" durumuna geçti.'
+          }
+        />
+        <Hint>
+          {currentFixed
+            ? 'Okunan sayfayı değiştirmek için önce durumu "Okuyorum" yap.'
+            : book.status === ReadingStatus.DidNotFinish
+              ? 'Sayfa girmek durumu değiştirmez.'
+              : isRead
+                ? 'Toplam sayfa girilirse okunan sayfa ona eşitlenir.'
+                : 'İlk sayfaları girmek kitabı "Okuyorum", son sayfayı girmek "Okudum" yapar.'}
+        </Hint>
 
-      <PageField
-        {...shared}
-        field="currentPage"
-        label="Okunan sayfa"
-        saved={book.currentPage}
-        min={0}
-        max={book.pageCount ?? 1000000}
-        editable={!currentFixed}
-        clearWarning="Kayıtlı sayfa ilerlemesi silinir."
-        send={(value) => updateProgress(book.id, value, todayLocal())}
-        successText={(updated) =>
-          updated.status === book.status
-            ? 'Kaydedildi.'
-            : updated.status === ReadingStatus.Read
-              ? 'Son sayfaya ulaştın: kitap "Okuduklarım" durumuna geçti.'
-              : 'Kaydedildi: kitap "Okuyorum" durumuna geçti.'
-        }
-      />
-      <Hint>
-        {currentFixed
-          ? 'Okunan sayfayı değiştirmek için önce durumu "Okuyorum" yap.'
-          : book.status === ReadingStatus.DidNotFinish
-            ? 'Sayfa girmek durumu değiştirmez.'
-            : isRead
-              ? 'Toplam sayfa girilirse okunan sayfa ona eşitlenir.'
-              : 'İlk sayfaları girmek kitabı "Okuyorum", son sayfayı girmek "Okuduklarım" yapar.'}
-      </Hint>
+        <View style={styles.divider} />
+
+        <PageField
+          {...shared}
+          field="pageCount"
+          label="Toplam sayfa"
+          saved={book.pageCount}
+          min={1}
+          max={MAX_PAGE_COUNT}
+          editable
+          clearWarning="Toplam sayfa bilinmiyor olur ve ilerleme yüzdesi gösterilemez."
+          validate={(value) =>
+            value !== null && !isRead && book.currentPage !== null && value < book.currentPage
+              ? `Toplam sayfa, okunan sayfadan (${book.currentPage}) küçük olamaz.`
+              : null
+          }
+          send={(value) => updatePageCount(book.id, value)}
+        />
+        {isRead ? <Hint>&quot;Okudum&quot; durumunda okunan sayfa, toplam sayfaya eşitlenir.</Hint> : null}
+      </View>
     </Section>
   );
 }
 
 const styles = StyleSheet.create({
-  summary: { fontFamily: fonts.bold, fontSize: 15, color: colors.secondary },
+  card: {
+    gap: 10,
+    padding: 14,
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: 2 },
   field: { gap: 6 },
   label: { fontFamily: fonts.bold, fontSize: 13, color: colors.text },
   row: { flexDirection: 'row', gap: 8 },
@@ -146,7 +158,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
     fontFamily: fonts.sans,
     fontSize: 16,
     color: colors.text,

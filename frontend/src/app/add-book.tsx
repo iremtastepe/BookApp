@@ -11,9 +11,10 @@ import { AppButton } from '../components/AppButton';
 import { AppInput } from '../components/AppInput';
 import { BackButton } from '../components/BackButton';
 import { BookResultCard } from '../components/BookResultCard';
+import { ManualAddCard } from '../components/ManualAddCard';
 import { useIsbnLookup } from '../hooks/useIsbnLookup';
 import { colors, fonts } from '../theme/colors';
-import { looksLikeIsbn } from '../utils/isbn';
+import { cleanIsbn, looksLikeIsbn } from '../utils/isbn';
 
 // Arama metni için en az karakter sayısı (backend de en az 2 ister).
 const MIN_QUERY_LENGTH = 2;
@@ -139,7 +140,20 @@ export default function AddBookScreen() {
 
   // Buton üstündeki kısa uyarı. Arama hatasında mesaj zaten aşağıdaki "Arama yapılamadı" kutusunda yazdığı için
   // burada tekrarlanmaz.
-  const inlineError = (phase === 'error' ? '' : message) || isbnLookup.error;
+  // ISBN kayıtlarda yoksa hata yerine "adıyla ara" yönlendirmesi gösterilir.
+  const inlineError = (phase === 'error' ? '' : message) || (isbnLookup.notFound ? '' : isbnLookup.error);
+
+  // Kitap hiçbir kaynakta yoksa (çok yeni baskılar) bilgileri kullanıcı yazar (Manuel Ekle).
+  function addManually(prefill: { isbn?: string; title?: string }) {
+    Keyboard.dismiss();
+    router.push({ pathname: '/manual-book', params: prefill });
+  }
+
+  function searchByTitleInstead() {
+    setQuery('');
+    isbnLookup.setError('');
+    setPhase('idle');
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -170,11 +184,44 @@ export default function AddBookScreen() {
           {inlineError !== '' && <Text style={styles.error}>{inlineError}</Text>}
 
           <AppButton title="Ara" onPress={() => void handleSearch()} loading={phase === 'loading' || isbnLookup.searching} />
+
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>veya</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          {/* Yazılan metin ISBN ise ISBN alanına, değilse kitap adına önceden doldurulur. */}
+          <ManualAddCard
+            disabled={busy}
+            onPress={() =>
+              addManually(
+                query.trim() === '' ? {} : looksLikeIsbn(query) ? { isbn: cleanIsbn(query) } : { title: query.trim() },
+              )
+            }
+          />
         </View>
+
+        {isbnLookup.notFound && (
+          <View style={styles.statusBox}>
+            <Text style={styles.statusTitle}>Bu ISBN kayıtlarda yok</Text>
+            <Text style={styles.statusText}>
+              Bazı baskılar ISBN ile bulunamıyor. Kitabın adını veya yazarını yazıp ara; aynı kitabın kayıtlı bir
+              baskısını seçebilirsin.
+            </Text>
+            <Text style={styles.link} onPress={searchByTitleInstead} accessibilityRole="button">
+              Adıyla ara
+            </Text>
+            <Text style={styles.statusText}>Hiçbir yerde bulamıyorsan kitabı kendin ekleyebilirsin.</Text>
+            <View style={styles.manualButton}>
+              <AppButton title="Manuel Ekle" onPress={() => addManually({ isbn: cleanIsbn(query) })} />
+            </View>
+          </View>
+        )}
 
         {/* ---- Sonuçlar ---- */}
 
-        {phase === 'idle' && inlineError === '' && !isbnLookup.searching && (
+        {phase === 'idle' && inlineError === '' && !isbnLookup.searching && !isbnLookup.notFound && (
           <View style={styles.hint}>
             <SymbolView
               name={{ ios: 'books.vertical', android: 'library_books', web: 'library_books' }}
@@ -211,6 +258,9 @@ export default function AddBookScreen() {
             <Text style={styles.statusText}>
               &quot;{searchedFor}&quot; için kitap bulunamadı. Yazımı kontrol edebilir veya ISBN ile aramayı deneyebilirsin.
             </Text>
+            <View style={styles.manualButton}>
+              <AppButton title="Manuel Ekle" onPress={() => addManually({ title: searchedFor })} />
+            </View>
           </View>
         )}
 
@@ -235,6 +285,7 @@ export default function AddBookScreen() {
             ))}
 
             {openError !== '' && <Text style={styles.error}>{openError}</Text>}
+
           </View>
         )}
       </ScrollView>
@@ -265,6 +316,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   results: { marginTop: 24, gap: 12 },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
+  dividerText: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted },
+  manualButton: { alignSelf: 'stretch', marginTop: 8 },
   resultCount: { fontFamily: fonts.bold, fontSize: 13, color: colors.muted },
   note: {
     fontFamily: fonts.sans,
