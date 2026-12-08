@@ -227,6 +227,42 @@ export type RatingBucketDto = {
   count: number;
 };
 
+// GET /api/Statistics/yearly?year=2026. months her zaman 12 satirdir (month: 1-12).
+export type MonthCountDto = { month: number; count: number };
+
+export type YearlyStatisticsDto = {
+  year: number;
+  years: { year: number; count: number }[];
+  months: MonthCountDto[];
+  unknownMonthCount: number; // yili bilinen ama ayi bilinmeyen
+  undatedReadCount: number;
+};
+
+// GET /api/ReadingGoals/monthly?year=2026&month=10 ("Bu Ay Okuduklarım")
+export type MonthlyReadBookDto = {
+  userBookId: number;
+  bookId: number;
+  title: string;
+  author: string;
+  coverImageUrl: string | null;
+  finishedYear: number | null;
+  finishedMonth: number | null;
+  finishedDay: number | null;
+  rating: number | null;
+  review: string | null;
+  archivedAt: string | null;
+};
+
+export type MonthlyReadSummaryDto = {
+  year: number;
+  month: number;
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  books: MonthlyReadBookDto[];
+};
+
 export type OverviewStatisticsDto = {
   totalBooks: number; // arsivdeki kitaplar dahil
   statusCounts: StatusCountDto[]; // 5 durumun hepsi her zaman listelenir

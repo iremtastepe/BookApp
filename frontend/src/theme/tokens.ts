@@ -2,18 +2,55 @@
 // Ekranlar dogrudan bu dosyayi degil, `colors.ts` uzerinden gelen adlari kullanir; yeni bilesenler ikisini de
 // kullanabilir. Renk degerleri yalnizca burada tanimlanir.
 
-// Temel palet: parsomen zemin, bordo marka rengi, murekkep metin.
+// Marka renk temalari. Uygulamanin vurgu renkleri (ana renk, koyusu, ikincil renk ve acik tonlari) buradan
+// gelir. Tema degistirmek icin yalnizca ACCENT satirini degistir: 'bordo' (eski) veya 'mor'.
+const accentThemes = {
+  bordo: {
+    bordeaux: '#6E1027', // ana marka rengi
+    wine: '#4A0B1A', // ana rengin koyusu (basili durum, acik zeminde metin)
+    rose: '#B9868D', // gul kurusu (kesik cizgiler, sakin vurgular)
+    forest: '#124733', // ikincil renk (ilerleme, basari)
+    blush: '#F8EDE6', // ana renk tonlu cok acik zemin
+    primaryTint: '#F0E1E1', // ana rengin acik tonu (avatar zemini)
+    secondaryTint: '#EDF1EA', // ikincil rengin acik tonu (basari kutulari)
+    track: 'rgba(74,11,26,0.14)', // ince ilerleme cizgisinin bos kismi
+    reading: '#6E1027', // "Okuyorum" durum rengi
+    read: '#124733', // "Okudum" durum rengi
+  },
+  mor: {
+    bordeaux: '#4A3253',
+    wine: '#2A1A30',
+    rose: '#A48DAB',
+    forest: '#2A1A30',
+    blush: '#F3ECF1',
+    primaryTint: '#E8DEEA',
+    secondaryTint: '#ECE6EE',
+    track: 'rgba(42,26,48,0.14)',
+    reading: '#4A3253',
+    // "Okudum" ve "Okuyorum" etiketleri birbirinden ayrilsin diye okundu durumu yesil kalir.
+    read: '#124733',
+  },
+} as const;
+
+export type AccentName = keyof typeof accentThemes;
+export const ACCENT: AccentName = 'mor';
+const accent = accentThemes[ACCENT];
+
+// Temel palet: parsomen zemin, marka rengi, murekkep metin.
 export const palette = {
   parchment: '#F7F0E6', // sayfa zemini
   paper: '#FCF7EF', // kart / yuzey (parsomen zeminden bir ton acik; parlak beyaz degil)
   cream: '#F3E9DA', // vurgu zeminleri, etiket plakalari
-  blush: '#F8EDE6', // hafif bordo tonlu zemin
+  blush: accent.blush,
   linen: '#E8DCCD', // ince cizgiler
 
-  bordeaux: '#6E1027', // ana marka rengi
-  wine: '#4A0B1A', // bordonun koyusu (basili durum, acik zeminde metin)
-  rose: '#B9868D', // gul kurusu (kesik cizgiler, sakin vurgular)
-  forest: '#124733', // ikincil renk (ilerleme, basari)
+  bordeaux: accent.bordeaux, // ana marka rengi (adi tarihi; temaya gore bordo veya mor)
+  wine: accent.wine,
+  rose: accent.rose,
+  forest: accent.forest, // ikincil renk (adi tarihi; temaya gore yesil veya koyu mor)
+  primaryTint: accent.primaryTint,
+  secondaryTint: accent.secondaryTint,
+  track: accent.track,
 
   ink: '#2B2220', // ana metin
   inkMuted: '#6E625A', // ikincil metin (parsomen uzerinde ~5:1 kontrast)
@@ -39,7 +76,7 @@ export const woodTones = {
 } as const;
 
 // Okuma durumu renkleri (ReadingStatus sirasiyla: Okumadim, Okuyorum, Sirada, Okudum, Yarim biraktim).
-export const statusPalette = ['#A9624F', '#6E1027', '#8A6A2F', '#124733', '#5B6B7A'] as const;
+export const statusPalette = ['#A9624F', accent.reading, '#8A6A2F', accent.read, '#5B6B7A'] as const;
 
 // Kapagi olmayan (veya uygun olmayan) kitaplarin sirt renkleri. Hepsi ayni doygunluk bandinda; yazi rengi
 // her zeminde en az ~4.5:1 kontrast verecek sekilde secildi.

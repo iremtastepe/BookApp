@@ -8,12 +8,13 @@ type Props = {
   size?: number;
   thickness?: number;
   color?: string;
+  trackColor?: string; // bos halkanin rengi (koyu zeminde acik ton verilir)
   children?: ReactNode;
 };
 
 // SVG olmadan dairesel ilerleme. Iki yarim pencerenin her birinde, karsi yarisi boyali bir halka dondurulur:
 // sag pencere 0-%50'yi, sol pencere %50-100'u doldurur. Ortaya children (ör. yuzde) yazilir.
-export function ProgressRing({ percent, size = 84, thickness = 8, color = colors.secondary, children }: Props) {
+export function ProgressRing({ percent, size = 84, thickness = 8, color = colors.secondary, trackColor = colors.border, children }: Props) {
   const p = Math.max(0, Math.min(100, percent));
   const half = size / 2;
   const ring = {
@@ -40,7 +41,7 @@ export function ProgressRing({ percent, size = 84, thickness = 8, color = colors
       style={{ width: size, height: size }}
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(p) }}>
-      <View style={[ring, { left: 0, borderColor: colors.border }]} />
+      <View style={[ring, { left: 0, borderColor: trackColor }]} />
 
       {p > 0 ? (
         <View style={[clip, { left: half }]}>

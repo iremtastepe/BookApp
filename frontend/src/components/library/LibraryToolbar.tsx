@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
   },
   segmentSelected: {
     backgroundColor: palette.bordeaux,
-    shadowColor: '#4A0B1A',
+    shadowColor: palette.wine,
     shadowOpacity: 0.25,
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },

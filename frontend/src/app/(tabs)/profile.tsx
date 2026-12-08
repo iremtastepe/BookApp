@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/AuthContext';
 import { AppButton } from '../../components/AppButton';
 import { colors, fonts } from '../../theme/colors';
+import { palette } from '../../theme/tokens';
 
 export default function ProfileScreen() {
   const { user, signOut } = useAuth();
@@ -40,7 +41,7 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 44,
-    backgroundColor: '#F0E1E1',
+    backgroundColor: palette.primaryTint,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,

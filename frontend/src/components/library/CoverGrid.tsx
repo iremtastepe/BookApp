@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     borderColor: woodTones.gilt,
   },
   statusRibbon: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
-  track: { height: 3, borderRadius: 2, backgroundColor: 'rgba(74,11,26,0.14)', overflow: 'hidden', marginTop: 2 },
+  track: { height: 3, borderRadius: 2, backgroundColor: palette.track, overflow: 'hidden', marginTop: 2 },
   fill: { height: 3, backgroundColor: palette.bordeaux },
   // lineHeight bilerek verilmedi: serif yazi tipinde dar satir yuksekligi Turkce harflerin ustunu keser.
   title: { fontFamily: fonts.serifBold, fontSize: 15, color: palette.ink },

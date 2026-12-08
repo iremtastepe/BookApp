@@ -24,7 +24,7 @@ import { ReadingShelf } from '../../components/home/ReadingShelf';
 import { useBookcaseTheme } from '../../hooks/useBookcaseTheme';
 import { useLoad } from '../../hooks/useLoad';
 import { colors, fonts } from '../../theme/colors';
-import { woodTones } from '../../theme/tokens';
+import { palette, woodTones } from '../../theme/tokens';
 
 type Icon = SymbolViewProps['name'];
 
@@ -36,6 +36,8 @@ const openLibrary = (status: FilterKey) =>
 
 const openBook = (book: UserBookDto) => router.push({ pathname: '/library-book', params: { id: String(book.id) } });
 const addBook = () => router.push('/add-book');
+// Hedefler ekranini hedef penceresi acik olarak acar (`edit` her dokunusta degisir).
+const openGoalEditor = () => router.navigate({ pathname: '/goals', params: { edit: String(Date.now()) } });
 
 const bookIcon: Icon = { ios: 'book', android: 'menu_book', web: 'menu_book' };
 
@@ -243,7 +245,7 @@ function GoalCard({ goal, error, onRetry }: { goal: AnnualReadingGoalDto | null;
         <Text style={styles.heading} numberOfLines={1} adjustsFontSizeToFit>
           Yıllık Okuma Hedefim
         </Text>
-        <Pressable onPress={() => soon('Okuma hedefi')} hitSlop={10} accessibilityRole="button">
+        <Pressable onPress={openGoalEditor} hitSlop={10} accessibilityRole="button">
           <Text style={styles.action}>{missing ? 'Hedef Belirle' : 'Hedefi Düzenle'} →</Text>
         </Pressable>
       </View>
@@ -322,7 +324,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   side: { width: 42, height: 42, marginTop: 14, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: 7, right: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.primary },
-  avatar: { borderRadius: 21, backgroundColor: '#F0E1E1' },
+  avatar: { borderRadius: 21, backgroundColor: palette.primaryTint },
   avatarText: { fontFamily: fonts.serif, fontSize: 21, color: colors.primary },
   brandBox: { alignItems: 'center' },
   brand: { fontFamily: fonts.serif, fontSize: 30, color: colors.primary, marginTop: -6 },
