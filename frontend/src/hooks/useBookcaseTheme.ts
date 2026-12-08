@@ -2,7 +2,7 @@
 // localStorage); okuma/yazma hatasi uygulamayi etkilemez, varsayilan Ceviz'dir.
 
 import * as SecureStore from 'expo-secure-store';
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import { defaultWoodTheme, woodTheme, WoodTheme, WoodThemeId } from '../theme/woodThemes';
@@ -24,21 +24,35 @@ async function writeTheme(id: WoodThemeId): Promise<void> {
   } catch {}
 }
 
-export function useBookcaseTheme() {
-  const [theme, setTheme] = useState<WoodTheme>(defaultWoodTheme);
+// Secim butun ekranlarda ortaktir: Kitapligim'da renk degisince Ana Sayfa'daki raf da hemen o renge doner.
+let current: WoodTheme | null = null;
+let loading: Promise<void> | null = null;
+const listeners = new Set<() => void>();
 
-  useEffect(() => {
-    let cancelled = false;
-    void readTheme().then((stored) => {
-      if (!cancelled && stored !== null) setTheme(woodTheme(stored));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+function publish(theme: WoodTheme) {
+  current = theme;
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  // Kayitli secim ilk abonede bir kez okunur.
+  loading ??= readTheme().then((stored) => {
+    // Okuma surerken kullanici renk sectiyse onun secimi gecerli kalir.
+    if (current === null) publish(stored !== null ? woodTheme(stored) : defaultWoodTheme);
+  });
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+const getSnapshot = () => current ?? defaultWoodTheme;
+
+export function useBookcaseTheme() {
+  const theme = useSyncExternalStore(subscribe, getSnapshot);
 
   function changeTheme(id: WoodThemeId) {
-    setTheme(woodTheme(id));
+    publish(woodTheme(id));
     void writeTheme(id);
   }
 

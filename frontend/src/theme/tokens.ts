@@ -5,7 +5,7 @@
 // Temel palet: parsomen zemin, bordo marka rengi, murekkep metin.
 export const palette = {
   parchment: '#F7F0E6', // sayfa zemini
-  paper: '#FFFCF7', // kart / yuzey
+  paper: '#FCF7EF', // kart / yuzey (parsomen zeminden bir ton acik; parlak beyaz degil)
   cream: '#F3E9DA', // vurgu zeminleri, etiket plakalari
   blush: '#F8EDE6', // hafif bordo tonlu zemin
   linen: '#E8DCCD', // ince cizgiler

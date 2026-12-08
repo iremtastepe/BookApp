@@ -48,7 +48,8 @@
           "cameraPermission": "Lunera, kitabın ISBN barkodunu taramak ve kapağının fotoğrafını çekmek için kameranı kullanır."
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

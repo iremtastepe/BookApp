@@ -3,6 +3,7 @@
 // kitaplarin durdugu raf yuzeyi. Raf tahtasinin on kenari (Board) damarli ahsaptir ve rafin adini tasir.
 // Dokular assets/images/wood altindaki ozgun, dikissiz tekrarlanan gorsellerdir.
 
+import { Asset } from 'expo-asset';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 import { createContext, ReactNode, useContext, useState } from 'react';
@@ -26,12 +27,22 @@ const FOOT = 3;
 // Golge rengi; acik renkli kitapliklarda daha hafif.
 const shadowOf = (theme: WoodTheme) => (alpha: number) => `rgba(28,10,2,${(alpha * theme.shade).toFixed(3)})`;
 
+// Doku gorselinin olcusu. Image.resolveAssetSource web'de yok. Telefonda require() bir sayi dondurur, olcuyu
+// expo-asset verir; web'de require() zaten { uri, width, height } nesnesidir.
+function tileSize(source: ImageSourcePropType): { width: number | null; height: number | null } | null {
+  if (typeof source === 'number') return Asset.fromModule(source);
+  if (source !== null && typeof source === 'object' && 'width' in source) {
+    return { width: source.width ?? null, height: source.height ?? null };
+  }
+  return null;
+}
+
 // Dokulu yuzey: ahsap gorseli arkada, icerik onde. Gorsel `resizeMode="repeat"` ile tekrarlanmaz (iOS'ta tek
 // karo cizip birakiyor); yuzeyin olcusu alinip karolar elle dosenir. Dokular dikissiz oldugu icin ek yeri
 // gorunmez; ayni gorsel bellekte bir kez tutulur.
 function Textured({ source, style, children }: { source: ImageSourcePropType; style: StyleProp<ViewStyle>; children?: ReactNode }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const tile = Image.resolveAssetSource(source);
+  const tile = tileSize(source);
   const tileWidth = tile?.width ?? 0;
   const tileHeight = tile?.height ?? 0;
   const cols = tileWidth > 0 ? Math.ceil(size.width / tileWidth) : 0;
