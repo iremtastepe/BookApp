@@ -50,6 +50,9 @@ public class LibraryUpdateConflictMappingTests
 
         public Task<UserBookDto> UpdatePageCountAsync(int userId, int userBookId, UpdateUserBookPageCountRequest request)
             => throw new UserBookConcurrencyException();
+
+        public Task<UserBookDto> UpdateGenreAsync(int userId, int userBookId, UpdateUserBookGenreRequest request)
+            => throw new UserBookConcurrencyException();
     }
 
     private static LibraryController CreateController(IUserBookService service)
@@ -169,6 +172,17 @@ public class LibraryUpdateConflictMappingTests
     {
         var controller = CreateController(new ConcurrencyFaultingUserBookService());
         var result = await controller.UpdatePageCount(1, new UpdateUserBookPageCountRequest { PageCount = 250 });
+
+        var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
+        Assert.Equal(StatusCodes.Status409Conflict, conflict.StatusCode);
+        Assert.Equal(UserBookConcurrencyException.DefaultMessage, MessageOf(conflict.Value));
+    }
+
+    [Fact]
+    public async Task UpdateGenre_OnConcurrencyConflict_Returns409()
+    {
+        var controller = CreateController(new ConcurrencyFaultingUserBookService());
+        var result = await controller.UpdateGenre(1, new UpdateUserBookGenreRequest { Genre = "Roman" });
 
         var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
         Assert.Equal(StatusCodes.Status409Conflict, conflict.StatusCode);

@@ -324,6 +324,37 @@ public class LibraryController : ControllerBase
     }
 
     /// <summary>
+    /// Kullanıcının bu kitap için seçtiği türü kaydeder veya kaldırır (null: katalogdaki tür geçerli olur).
+    /// Yalnızca uygulamanın tür listesindeki türler kabul edilir; ortak katalog değişmez.
+    /// PUT /api/Library/5/genre  { "genre": "Romantik" }
+    /// </summary>
+    [HttpPut("{id}/genre")]
+    public async Task<ActionResult<UserBookDto>> UpdateGenre(int id, UpdateUserBookGenreRequest request)
+    {
+        try
+        {
+            var result = await _userBookService.UpdateGenreAsync(GetUserId(), id, request);
+            return Ok(result);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ArchivedUserBookException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+        catch (UserBookConcurrencyException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
     /// Kitaplıktaki kapaksız kitaplar için Google Books / Open Library'de (aynı eserin başka baskıları dahil)
     /// kapak arar. Bir çağrıda en fazla 10 kitap; bulunamayan kitap 7 gün tekrar aranmaz.
     /// POST /api/Library/covers/fill  ->  { "found": 3 }

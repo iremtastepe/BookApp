@@ -42,6 +42,8 @@ function RootNavigator() {
         <Stack.Screen name="manual-book" />
         <Stack.Screen name="cover-crop" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         <Stack.Screen name="library-book" />
+        <Stack.Screen name="statistics" />
+        <Stack.Screen name="genre-fill" />
       </Stack.Protected>
     </Stack>
   );

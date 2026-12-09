@@ -20,6 +20,10 @@ public class LibraryQuery
     // Örnek: ?archived=true
     public bool Archived { get; set; } = false;
 
+    // true: yalnizca gecerli turu (kullanicinin secimi, yoksa katalogdaki tur) bos olan kitaplar.
+    // Istatistiklerdeki "turu bilinmeyen kitaplari tamamla" akisi icin. Ornek: ?missingGenre=true&status=3
+    public bool MissingGenre { get; set; } = false;
+
     public LibrarySortBy SortBy { get; set; } = LibrarySortBy.AddedAt;
     public LibrarySortDirection SortDir { get; set; } = LibrarySortDirection.Desc;
 

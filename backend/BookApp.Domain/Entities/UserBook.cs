@@ -105,6 +105,11 @@ public class UserBook
     // gorunur; ortak katalogdaki kapagi degistirmez. Doluysa katalog kapaginin yerine gosterilir.
     public string? CustomCoverUrl { get; set; }
 
+    // Kullanicinin bu kitap icin sectigi tur (uygulamanin sabit tur listesinden biri, bkz. GenreCatalog).
+    // Yalnizca bu kullaniciya gecerlidir; ortak katalogdaki Book.Genre'yi degistirmez.
+    // null -> katalogdaki tur gecerli (o da bos olabilir). Gecerli tur = Genre ?? Book.Genre.
+    public string? Genre { get; set; }
+
     // 7.4-C.3 (R4): PostgreSQL xmin optimistic concurrency token
     public uint Version { get; set; }
 

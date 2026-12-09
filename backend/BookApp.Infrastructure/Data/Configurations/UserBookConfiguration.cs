@@ -12,6 +12,7 @@ public class UserBookConfiguration : IEntityTypeConfiguration<UserBook>
 
     {
         builder.Property(ub => ub.CustomCoverUrl).HasMaxLength(200);
+        builder.Property(ub => ub.Genre).HasMaxLength(50);
 
         builder.ToTable("UserBooks", t =>
         {

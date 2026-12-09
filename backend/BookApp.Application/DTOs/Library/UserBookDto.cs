@@ -45,4 +45,9 @@ public class UserBookDto
     public DateTime? ArchivedAt { get; set; }
 
     public int? PageCount { get; set; }
+
+    // Gecerli tur: kullanicinin sectigi varsa o, yoksa katalogdaki tur; ikisi de yoksa null.
+    public string? Genre { get; set; }
+    // Tur kullanicinin kendi secimi mi (false: katalogdan geliyor veya bos)
+    public bool HasCustomGenre { get; set; }
 }

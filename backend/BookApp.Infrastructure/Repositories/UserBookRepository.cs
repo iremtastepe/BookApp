@@ -95,6 +95,12 @@ public class UserBookRepository : IUserBookRepository
             userBooks = userBooks.Where(ub => (ub.IsFavorite && ub.Status == ReadingStatus.Read) == isFavorite);
         }
 
+        if (query.MissingGenre)
+        {
+            // Gecerli tur = kullanicinin secimi, yoksa katalogdaki tur (StatisticsRepository ile ayni kural)
+            userBooks = userBooks.Where(ub => (ub.Genre ?? ub.Book.Genre) == null || (ub.Genre ?? ub.Book.Genre)!.Trim() == "");
+        }
+
         // 7.1: Arşiv filtresi. Varsayılan (Archived = false) yalnızca aktif kitaplığı, true ise yalnızca arşivi getirir.
         // CountAsync'ten ÖNCE uygulanır; böylece totalCount da aynı filtreyle hesaplanır.
         // Yalnızca bu liste sorgusuna eklendi: ExistsAsync, GetByIdWithBookAsync ve istatistik sorguları arşivlileri görmeye devam eder.

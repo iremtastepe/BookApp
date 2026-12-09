@@ -92,6 +92,8 @@ public class BookService : IBookService
         var description = ValidateManualDescription(
             request.Description);
 
+        var genre = ValidateGenre(request.Genre);
+
         var book = new Book
         {
             Title = request.Title.Trim(),
@@ -101,7 +103,7 @@ public class BookService : IBookService
             Description = description,
             PageCount = request.PageCount,
             PublishedYear = request.PublishedYear,
-            Genre = request.Genre,
+            Genre = genre,
             CreatedByUserId = userId,
             CreatedAt = DateTime.UtcNow,
             CreatedSource = BookCreationSource.Manual
@@ -159,7 +161,7 @@ public class BookService : IBookService
         book.Description = description;
         book.PageCount = request.PageCount;
         book.PublishedYear = request.PublishedYear;
-        book.Genre = request.Genre;
+        book.Genre = ValidateGenre(request.Genre);
         // 7.4-C.5: CreatedByUserId, CreatedAt ve CreatedSource degistirilmez, aynen korunur.
 
         await _repo.UpdateAsync(book);
@@ -261,9 +263,9 @@ public class BookService : IBookService
                 ? externalBook.PublishedYear
                 : null,
 
-            Genre = NormalizeExternalOptionalText(
-                externalBook.Genre,
-                MaxGenreLength),
+            // Dis servisin kategorisi uygulamanin tur listesine cevrilir; karsiligi yoksa bos kalir.
+            Genre = GenreCatalog.Normalize(
+                NormalizeExternalOptionalText(externalBook.Genre, MaxGenreLength)),
 
             CreatedByUserId = userId,
             CreatedAt = DateTime.UtcNow,
@@ -352,6 +354,17 @@ public class BookService : IBookService
                    out var uri)
                && (uri.Scheme == Uri.UriSchemeHttp ||
                    uri.Scheme == Uri.UriSchemeHttps);
+    }
+
+    // Elle girilen tur: bos birakilabilir; doluysa uygulamanin tur listesinden biri olmalidir.
+    private static string? ValidateGenre(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        return GenreCatalog.Find(value)
+            ?? throw new ArgumentException(
+                $"Geçersiz tür. Geçerli türler: {string.Join(", ", GenreCatalog.All)}.");
     }
 
     // Manuel kitap aciklamasi en fazla 2000 karakter olabilir.

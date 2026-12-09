@@ -11,6 +11,7 @@ import { AppButton } from '../components/AppButton';
 import { AppInput } from '../components/AppInput';
 import { BackButton } from '../components/BackButton';
 import { BookCover } from '../components/BookCover';
+import { GenreSelect } from '../components/GenreSelect';
 import { colors, fonts } from '../theme/colors';
 import { CoverPhoto, pickCoverPhoto, setAddCover } from '../utils/coverPhoto';
 import { cleanIsbn, validateIsbn } from '../utils/isbn';
@@ -72,6 +73,7 @@ export default function ManualBookScreen() {
     isbn: params.isbn ?? '',
   });
   const [photo, setPhoto] = useState<CoverPhoto | null>(null);
+  const [genre, setGenre] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const busy = useRef(false); // hızlı çift dokunuşta ikinci kayıt olmasın
@@ -128,6 +130,7 @@ export default function ManualBookScreen() {
       setError(request);
       return;
     }
+    if (genre !== null) request.genre = genre;
 
     busy.current = true;
     setSaving(true);
@@ -249,6 +252,11 @@ export default function ManualBookScreen() {
               keyboardType="number-pad"
               maxLength={17}
             />
+          </Field>
+
+          <Field label="Tür" optional>
+            {/* Acilan listede secili ture tekrar dokunmak secimi kaldirir. */}
+            <GenreSelect value={genre} onSelect={(g) => setGenre((current) => (current === g ? null : g))} disabled={saving} />
           </Field>
 
           {error !== '' && <Text style={styles.error}>{error}</Text>}

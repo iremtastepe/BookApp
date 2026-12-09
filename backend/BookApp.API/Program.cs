@@ -291,4 +291,7 @@ app.MapControllers();
 // Guvenli Admin rolu ve ilk kurulum kontrolu
 await IdentityDataSeeder.SeedAdminAsync(app.Services);
 
+// Katalogdaki eski (ham) tur degerlerini tur listesine cevir; ilk calismadan sonra is yapmaz
+await GenreDataNormalizer.NormalizeCatalogAsync(app.Services);
+
 app.Run();

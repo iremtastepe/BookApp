@@ -79,7 +79,7 @@ const actions: { label: string; icon: Icon; color: string; onPress: () => void }
     label: 'İstatistikler',
     icon: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' },
     color: colors.secondary,
-    onPress: () => soon('İstatistikler'),
+    onPress: () => router.push('/statistics'),
   },
 ];
 

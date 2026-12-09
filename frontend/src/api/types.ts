@@ -188,6 +188,8 @@ export type UserBookDto = {
   didNotFinishAt: string | null;
   archivedAt: string | null;
   pageCount: number | null;
+  genre: string | null; // gecerli tur: kullanicinin secimi, yoksa katalogdaki tur
+  hasCustomGenre: boolean; // tur kullanicinin kendi secimi mi
 };
 
 // --- Kitaplik listeleme (backend: DTOs/Library/LibraryQuery.cs) ---
@@ -272,6 +274,19 @@ export type OverviewStatisticsDto = {
   genreMissingCount: number;
   topRatedBooks: RatedBookDto[];
   ratingDistribution: RatingBucketDto[];
+};
+
+// GET /api/Statistics/monthly?year=2026&month=10. Ayin tamamlanma tarihine gore analizi.
+// topAuthors/topGenres: esit liderlerin hepsi. highest/lowest: en yuksek/en dusuk puani paylasan kitaplarin hepsi;
+// tek puanli bir ayda iki liste ayni kitabi icerir.
+export type MonthlyStatisticsDto = {
+  year: number;
+  month: number;
+  completedCount: number;
+  topAuthors: NameCountDto[];
+  topGenres: NameCountDto[];
+  highestRatedBooks: RatedBookDto[];
+  lowestRatedBooks: RatedBookDto[];
 };
 
 // --- Yillik okuma hedefi (backend: DTOs/Goals/AnnualReadingGoalDto.cs) ---

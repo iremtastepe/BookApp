@@ -70,6 +70,11 @@ public class LibraryAddConflictMappingTests
             int userId, int userBookId,
             UpdateUserBookPageCountRequest request)
             => throw new NotSupportedException();
+
+        public Task<UserBookDto> UpdateGenreAsync(
+            int userId, int userBookId,
+            UpdateUserBookGenreRequest request)
+            => throw new NotSupportedException();
     }
 
     private static LibraryController CreateController(

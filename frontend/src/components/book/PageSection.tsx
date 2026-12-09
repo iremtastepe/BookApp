@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { updatePageCount, updateProgress } from '../../api/libraryItem';
 import { ReadingStatus, UserBookDto } from '../../api/types';
@@ -79,11 +79,21 @@ export function PageSection({ item, locked, ask, book }: SectionProps & { book: 
 
   // Okunan sayfa degistirilebiliyorsa soru olarak sorulur (okurken en sik kullanilan alan).
   const asking = !currentFixed && !isRead && !locked;
+  // Sayfa kutulari yer kaplamasin diye kapali gelir; ilerleme ozetine dokununca acilir.
+  const [open, setOpen] = useState(false);
 
   return (
     <Section title="Sayfa ve ilerleme">
-      <ReadingProgressCard book={book} />
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={open ? 'Sayfa bilgilerini gizle' : 'Okunan ve toplam sayfayı düzenle'}
+        style={({ pressed }) => pressed && styles.pressed}>
+        <ReadingProgressCard book={book} expanded={open} />
+      </Pressable>
 
+      {open ? (
       <View style={styles.card}>
         <PageField
           {...shared}
@@ -133,6 +143,7 @@ export function PageSection({ item, locked, ask, book }: SectionProps & { book: 
         />
         {isRead ? <Hint>&quot;Okudum&quot; durumunda okunan sayfa, toplam sayfaya eşitlenir.</Hint> : null}
       </View>
+      ) : null}
     </Section>
   );
 }
@@ -147,6 +158,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: 2 },
+  pressed: { opacity: 0.8 },
   field: { gap: 6 },
   label: { fontFamily: fonts.bold, fontSize: 13, color: colors.text },
   row: { flexDirection: 'row', gap: 8 },

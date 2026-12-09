@@ -92,19 +92,33 @@ public class ExternalBookNormalizationTests
         Assert.Equal(new string('b', 200), result.Author);
     }
 
-    // 100 karakteri asan tur kirpilir.
-    [Fact]
-    public async Task GenreOver100Characters_IsTruncated()
+    // Dis servisin kategorisi uygulamanin tur listesine cevrilir (GenreCatalog).
+    [Theory]
+    [InlineData("Fiction", "Roman")]
+    [InlineData("Fiction / Fantasy / Epic", "Fantastik")]
+    [InlineData("romance", "Romantik")]
+    public async Task ExternalGenre_IsMappedToGenreList(string external, string expected)
     {
-        var longGenre = new string('g', 105);
-
         var result = await ImportAsync(book =>
         {
-            book.Genre = longGenre;
+            book.Genre = external;
         });
 
-        Assert.Equal(100, result.Genre?.Length);
-        Assert.Equal(new string('g', 100), result.Genre);
+        Assert.Equal(expected, result.Genre);
+    }
+
+    // Listede karsiligi olmayan (uzun veya tanimsiz) tur kaydedilmez.
+    [Theory]
+    [InlineData("Cooking")]
+    [InlineData("gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg")]
+    public async Task ExternalGenre_WithoutMatch_BecomesNull(string external)
+    {
+        var result = await ImportAsync(book =>
+        {
+            book.Genre = external;
+        });
+
+        Assert.Null(result.Genre);
     }
 
     // Bos tur null yapilir.

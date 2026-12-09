@@ -17,4 +17,5 @@ public interface IUserBookService
     Task<UserBookDto> ArchiveAsync(int userId, int userBookId);
     Task<UserBookDto> RestoreAsync(int userId, int userBookId);
     Task<UserBookDto> UpdatePageCountAsync(int userId, int userBookId, UpdateUserBookPageCountRequest request);
+    Task<UserBookDto> UpdateGenreAsync(int userId, int userBookId, UpdateUserBookGenreRequest request);
 }

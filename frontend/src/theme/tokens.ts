@@ -16,6 +16,9 @@ const accentThemes = {
     track: 'rgba(74,11,26,0.14)', // ince ilerleme cizgisinin bos kismi
     reading: '#6E1027', // "Okuyorum" durum rengi
     read: '#124733', // "Okudum" durum rengi
+    notStarted: '#A9624F', // "Okumadım" durum rengi
+    nextUp: '#8A6A2F', // "Sırada" durum rengi
+    didNotFinish: '#5B6B7A', // "Yarım bıraktım" durum rengi
   },
   mor: {
     bordeaux: '#4A3253',
@@ -27,8 +30,11 @@ const accentThemes = {
     secondaryTint: '#ECE6EE',
     track: 'rgba(42,26,48,0.14)',
     reading: '#4A3253',
-    // "Okudum" ve "Okuyorum" etiketleri birbirinden ayrilsin diye okundu durumu yesil kalir.
-    read: '#124733',
+    // Mor temada butun okuma durumlari uygulamanin ana morudur (bordeaux ile ayni); durumlar etiket adiyla ayrilir.
+    read: '#4A3253',
+    notStarted: '#4A3253',
+    nextUp: '#4A3253',
+    didNotFinish: '#4A3253',
   },
 } as const;
 
@@ -76,7 +82,7 @@ export const woodTones = {
 } as const;
 
 // Okuma durumu renkleri (ReadingStatus sirasiyla: Okumadim, Okuyorum, Sirada, Okudum, Yarim biraktim).
-export const statusPalette = ['#A9624F', accent.reading, '#8A6A2F', accent.read, '#5B6B7A'] as const;
+export const statusPalette = [accent.notStarted, accent.reading, accent.nextUp, accent.read, accent.didNotFinish] as const;
 
 // Kapagi olmayan (veya uygun olmayan) kitaplarin sirt renkleri. Hepsi ayni doygunluk bandinda; yazi rengi
 // her zeminde en az ~4.5:1 kontrast verecek sekilde secildi.

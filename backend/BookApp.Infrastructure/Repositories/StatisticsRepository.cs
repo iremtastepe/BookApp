@@ -78,16 +78,19 @@ public class StatisticsRepository : IStatisticsRepository
             .Select(g => new NameCountDto { Name = g.Key, Count = g.Count() })
             .ToListAsync();
 
+    // Tur sayimlari "gecerli tur"e gore yapilir: kullanicinin sectigi tur (UserBook.Genre), yoksa katalogdaki tur.
     public Task<List<NameCountDto>> GetReadGenreCountsAsync(int userId, int? year = null, int? month = null)
         => ReadBooks(userId, year, month)
-            .Where(ub => ub.Book.Genre != null && ub.Book.Genre.Trim() != "")
-            .GroupBy(ub => ub.Book.Genre!.Trim())
+            .Select(ub => ub.Genre ?? ub.Book.Genre)
+            .Where(genre => genre != null && genre.Trim() != "")
+            .GroupBy(genre => genre!.Trim())
             .Select(g => new NameCountDto { Name = g.Key, Count = g.Count() })
             .ToListAsync();
 
     public Task<int> GetReadGenreMissingCountAsync(int userId, int? year = null, int? month = null)
         => ReadBooks(userId, year, month)
-            .CountAsync(ub => ub.Book.Genre == null || ub.Book.Genre.Trim() == "");
+            .Select(ub => ub.Genre ?? ub.Book.Genre)
+            .CountAsync(genre => genre == null || genre.Trim() == "");
 
     public Task<List<RatedBookDto>> GetTopRatedReadBooksAsync(int userId, int take)
         => ReadBooks(userId)

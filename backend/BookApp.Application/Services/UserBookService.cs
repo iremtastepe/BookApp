@@ -548,6 +548,30 @@ public class UserBookService : IUserBookService
         return MapToDto(userBook);
     }
 
+    // Kullanicinin bu kitap icin sectigi tur. Yalnizca listedeki turler kabul edilir; null kullanicinin
+    // secimini kaldirir ve katalogdaki tur yeniden gecerli olur. Ortak katalog degismez.
+    public async Task<UserBookDto> UpdateGenreAsync(int userId, int userBookId, UpdateUserBookGenreRequest request)
+    {
+        var userBook = await _userBookRepository.GetByIdWithBookAsync(userBookId, userId);
+        if (userBook is null)
+            throw new KeyNotFoundException("Kitaplık kaydı bulunamadı.");
+
+        EnsureNotArchived(userBook);
+
+        if (string.IsNullOrWhiteSpace(request.Genre))
+        {
+            userBook.Genre = null;
+        }
+        else
+        {
+            userBook.Genre = GenreCatalog.Find(request.Genre)
+                ?? throw new ArgumentException($"Geçersiz tür. Geçerli türler: {string.Join(", ", GenreCatalog.All)}.");
+        }
+
+        await _userBookRepository.UpdateAsync(userBook);
+        return MapToDto(userBook);
+    }
+
     // 7.1: Arşivli kayıtlar salt okunurdur; değiştirmek için önce geri yüklenmelidir.
     // ArchivedAt null ise hiçbir şey yapmaz, mevcut davranış birebir korunur.
     private static void EnsureNotArchived(UserBook userBook)
@@ -707,7 +731,9 @@ public class UserBookService : IUserBookService
         FinishedDay = userBook.FinishedDay,
         DidNotFinishAt = userBook.DidNotFinishAt,
         AddedAt = userBook.AddedAt,
-        ArchivedAt = userBook.ArchivedAt
+        ArchivedAt = userBook.ArchivedAt,
+        Genre = userBook.Genre ?? userBook.Book.Genre,
+        HasCustomGenre = userBook.Genre is not null
     };
 
     private static double? CalculateProgressPercentage(UserBook userBook)

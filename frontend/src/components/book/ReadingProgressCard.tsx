@@ -1,3 +1,4 @@
+import { SymbolView } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ReadingStatus, UserBookDto } from '../../api/types';
@@ -7,7 +8,8 @@ import { formatPartialDateTr } from '../../utils/dates';
 import { ProgressRing } from '../ProgressRing';
 
 // Yonetim ekraninin ilerleme ozeti: solda yuzde halkasi, sagda sayfa, kalan sayfa ve tarih.
-export function ReadingProgressCard({ book }: { book: UserBookDto }) {
+// expanded verilirse sagda ac/kapa oku ve "Düzenle" yazisi gosterilir (kart dokunulabilir baslik olarak kullanilir).
+export function ReadingProgressCard({ book, expanded }: { book: UserBookDto; expanded?: boolean }) {
   const { currentPage, pageCount, progressPercentage } = book;
   const percent = progressPercentage === null ? null : Math.min(100, Math.round(progressPercentage));
   const started = startedOf(book);
@@ -51,6 +53,16 @@ export function ReadingProgressCard({ book }: { book: UserBookDto }) {
         {remaining !== null ? <Text style={styles.meta}>{remaining}</Text> : null}
         {dateLine !== null ? <Text style={styles.meta}>{dateLine}</Text> : null}
       </View>
+      {expanded !== undefined ? (
+        <View style={styles.toggle}>
+          <SymbolView
+            name={expanded ? { ios: 'chevron.up', android: 'expand_less', web: 'expand_less' } : { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }}
+            size={20}
+            tintColor={colors.primary}
+          />
+          <Text style={styles.toggleText}>{expanded ? 'Kapat' : 'Düzenle'}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -71,4 +83,6 @@ const styles = StyleSheet.create({
   texts: { flex: 1, minWidth: 0, gap: 3 },
   pages: { fontFamily: fonts.bold, fontSize: 15, color: colors.secondary },
   meta: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted },
+  toggle: { alignItems: 'center', gap: 2 },
+  toggleText: { fontFamily: fonts.sans, fontSize: 11, color: colors.primary },
 });

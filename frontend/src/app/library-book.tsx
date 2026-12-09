@@ -8,6 +8,7 @@ import { BackButton } from '../components/BackButton';
 import { Confirmation, ConfirmDialog } from '../components/book/ConfirmDialog';
 import { CoverEditor } from '../components/book/CoverEditor';
 import { DateSection } from '../components/book/DateSection';
+import { GenreSection } from '../components/book/GenreSection';
 import { OpinionSection } from '../components/book/OpinionSection';
 import { PageSection } from '../components/book/PageSection';
 import { Notice } from '../components/book/parts';
@@ -29,9 +30,23 @@ export default function LibraryBookScreen() {
   // Durum secimi yalnizca baslik altindaki durum dugmesine dokununca acilir.
   const [statusOpen, setStatusOpen] = useState(false);
   const { record, book } = item;
-  const factLine = record === null ? '' : facts(book?.genre ?? null, record.pageCount);
+  // Tur, kullanicinin secimi varsa o (kitaplik kaydindaki gecerli tur).
+  const factLine = record === null ? '' : facts(record.genre, record.pageCount);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/library'));
+
+  // Puan veya yorum varsa "Favori, puan ve yorum" bolumu en uste alinir (kitabin ozeti gibi).
+  const opinionFirst = record !== null && (record.rating !== null || (record.review ?? '').trim() !== '');
+  const opinion =
+    record === null ? null : (
+      <OpinionSection
+        key={`opinion-${record.status}`}
+        item={item}
+        locked={record.archivedAt !== null}
+        ask={setConfirmation}
+        book={record}
+      />
+    );
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
@@ -119,6 +134,9 @@ export default function LibraryBookScreen() {
               onSaved={() => setStatusOpen(false)}
             />
           ) : null}
+          {/* Puan veya yorum verilmis kitapta favori/puan/yorum en ustte, diger bolumler altta. */}
+          {opinionFirst ? opinion : null}
+          <GenreSection item={item} locked={record.archivedAt !== null} ask={setConfirmation} book={record} />
           <PageSection
             key={`pages-${record.status}`}
             item={item}
@@ -133,13 +151,7 @@ export default function LibraryBookScreen() {
             ask={setConfirmation}
             book={record}
           />
-          <OpinionSection
-            key={`opinion-${record.status}`}
-            item={item}
-            locked={record.archivedAt !== null}
-            ask={setConfirmation}
-            book={record}
-          />
+          {opinionFirst ? null : opinion}
         </ScrollView>
       )}
 

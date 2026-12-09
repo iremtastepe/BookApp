@@ -297,7 +297,7 @@ public class CatalogSecurityAndIntegrityTests : IClassFixture<CustomWebApplicati
             Author = "Yerel Yazar",
             Isbn = null, // ISBN yok
             PageCount = 180,
-            Genre = "Anı",
+            Genre = "Biyografi", // tur listesinden biri olmali (GenreCatalog)
             PublishedYear = 2021
         });
 
