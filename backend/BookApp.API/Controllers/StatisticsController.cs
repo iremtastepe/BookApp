@@ -30,11 +30,18 @@ public class StatisticsController : ControllerBase
     /// GET /api/Statistics/overview
     /// </summary>
     [HttpGet("overview")]
-    public async Task<ActionResult<OverviewStatisticsDto>> GetOverview()
+    public async Task<ActionResult<OverviewStatisticsDto>> GetOverview([FromQuery] int? year = null)
     {
-        // Parametre almadığı için doğrulama hatası olamaz, try/catch gerekmez
-        var result = await _statisticsService.GetOverviewAsync(GetUserId());
-        return Ok(result);
+        // ?year=2025 verilirse o yılın özeti; verilmezse tüm zamanlar
+        try
+        {
+            var result = await _statisticsService.GetOverviewAsync(GetUserId(), year);
+            return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     /// <summary>

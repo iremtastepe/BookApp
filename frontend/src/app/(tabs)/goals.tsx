@@ -12,6 +12,7 @@ import { countIn, GoalOverview, monthIndex, YearMonth } from '../../components/g
 import { GoalYearly } from '../../components/goals/GoalYearly';
 import { GoalTabs } from '../../components/goals/parts';
 import { colors, fonts } from '../../theme/colors';
+import { titleSizes } from '../../theme/tokens';
 
 type Tab = 'overview' | 'monthly' | 'yearly';
 const tabs: { key: Tab; label: string }[] = [
@@ -45,10 +46,13 @@ export default function GoalsScreen() {
 
   // Ana Sayfa'daki "Hedefi Düzenle" ile gelindiginde Yıllık Hedef sekmesi bu yille acilir (hedef karti orada).
   const [seenEdit, setSeenEdit] = useState<string | undefined>(undefined);
+  // Hedef degistirme karti hangi yil icin acik (Yıllık Hedef sekmesi). Baska yila gecince kapanir.
+  const [editingYear, setEditingYear] = useState<number | null>(null);
   if (params.edit !== undefined && params.edit !== seenEdit) {
     setSeenEdit(params.edit);
     setTab('yearly');
     setYear(now.year);
+    setEditingYear(now.year);
   }
 
   // Yuklenmis yillar (tekrar istek atmamak icin).
@@ -191,6 +195,8 @@ export default function GoalsScreen() {
             yearly={yearly[year] ?? null}
             onYear={selectYear}
             onSaved={handleSaved}
+            editorOpen={editingYear === year}
+            onEditor={(open) => setEditingYear(open ? year : null)}
           />
         ) : null}
       </ScrollView>
@@ -202,7 +208,7 @@ export default function GoalsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 28, gap: 14 },
-  title: { fontFamily: fonts.serifBold, fontSize: 38, color: colors.primary },
+  title: { ...titleSizes.screenTitle, color: colors.primary },
 
   errorBox: {
     flexDirection: 'row',

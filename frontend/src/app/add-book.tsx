@@ -14,6 +14,7 @@ import { BookResultCard } from '../components/BookResultCard';
 import { ManualAddCard } from '../components/ManualAddCard';
 import { useIsbnLookup } from '../hooks/useIsbnLookup';
 import { colors, fonts } from '../theme/colors';
+import { titleSizes } from '../theme/tokens';
 import { cleanIsbn, looksLikeIsbn } from '../utils/isbn';
 
 // Arama metni için en az karakter sayısı (backend de en az 2 ister).
@@ -297,7 +298,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   navigation: { paddingHorizontal: 24, paddingTop: 4 },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 24, paddingBottom: 32 },
-  title: { fontFamily: fonts.serif, fontSize: 36, color: colors.primary, textAlign: 'center' },
+  title: { ...titleSizes.screenTitle, color: colors.primary, textAlign: 'center' },
   subtitle: { fontFamily: fonts.sans, fontSize: 15, color: colors.text, textAlign: 'center', marginTop: 8 },
   form: { gap: 14, marginTop: 28 },
   error: { fontFamily: fonts.sans, color: '#A75A5A', fontSize: 14, textAlign: 'center' },

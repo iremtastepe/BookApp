@@ -128,3 +128,13 @@ export const typefaces = {
   italic: 'IBMPlexSans_400Regular_Italic',
   bold: 'IBMPlexSans_600SemiBold',
 } as const;
+
+// Ortak baslik olculeri: her ekranda ayni seviyedeki baslik ayni boyutta ve kalinlikta olsun.
+//   screenTitle: sekme ekranlarinin ve ekleme akisinin buyuk basligi (Kitaplığım, Hedeflerim, İstatistikler, Kitap Ekle...)
+//   barTitle:    geri dugmeli ust cubuktaki baslik (Kitabı Yönet, Arşiv...)
+//   cardTitle:   kart basliklari (Son Bitirdiklerim, Aylık Okuma...)
+export const titleSizes = {
+  screenTitle: { fontFamily: typefaces.serifBold, fontSize: 34 },
+  barTitle: { fontFamily: typefaces.serif, fontSize: 22 },
+  cardTitle: { fontFamily: typefaces.serifBold, fontSize: 22 },
+} as const;

@@ -129,5 +129,17 @@ export function libraryPath(statuses: ReadingStatus[], filters: LibraryFilters, 
 // Bir cagrida en fazla 10 kitap; bulunamayan kitap sunucuda 7 gun tekrar aranmaz. Bulunan kapak sayisini doner.
 export const fillMissingCovers = () => api.post<{ found: number }>('/api/Library/covers/fill');
 
-export const fetchLibraryPage = (statuses: ReadingStatus[], filters: LibraryFilters, page: number) =>
+// Arsivdeki kitaplarin tamami, en son eklenen once. Sayfa sayfa hepsi cekilir.
+export async function fetchArchivedBooks(): Promise<UserBookDto[]> {
+  const books: UserBookDto[] = [];
+  for (let page = 1; ; page++) {
+    const result = await api.get<PagedResponse<UserBookDto>>(
+      `/api/Library?archived=true&sortBy=AddedAt&sortDir=Desc&page=${page}&pageSize=${LIBRARY_PAGE_SIZE}`,
+    );
+    books.push(...result.items);
+    if (result.items.length === 0 || books.length >= result.totalCount) return books;
+  }
+}
+
+export const fetchLibraryPage =(statuses: ReadingStatus[], filters: LibraryFilters, page: number) =>
   api.get<PagedResponse<UserBookDto>>(libraryPath(statuses, filters, page));

@@ -6,7 +6,9 @@ public interface IStatisticsService
 {
     // Genel özet: toplam kitap, 5 durumun dağılımı, favori sayısı, en çok okunan 5 yazar ve tür,
     // en yüksek puanlı 5 kitap ve puan dağılımı (yazar, tür ve puan sadece "Read" kitaplardan)
-    Task<OverviewStatisticsDto> GetOverviewAsync(int userId);
+    // year verilirse: okuma bilgileri (okunan, favori, yazar, tür, puanlar) o yıl bitirilen kitaplardan,
+    // toplam ve durum dağılımı o yıl kitaplığa eklenen kitaplardan hesaplanır. Yıl aralık dışıysa ArgumentException (400).
+    Task<OverviewStatisticsDto> GetOverviewAsync(int userId, int? year = null);
 
     // Seçilen ayın analizi (tamamlanma tarihine göre).
     // Yıl DateValidator.MinYear - MaxYear (2000 - bu yıl + 1), ay 1-12 dışındaysa ArgumentException (400)

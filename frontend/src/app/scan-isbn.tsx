@@ -9,6 +9,7 @@ import { BackButton } from '../components/BackButton';
 import { IsbnScanner } from '../components/IsbnScanner';
 import { useIsbnLookup } from '../hooks/useIsbnLookup';
 import { colors, fonts } from '../theme/colors';
+import { titleSizes } from '../theme/tokens';
 import { cleanIsbn } from '../utils/isbn';
 
 // camera: kamera açık | manual: kamerasız elle ISBN girişi | lookup: okunan ISBN ile kitap aranıyor / bulunamadı
@@ -172,7 +173,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   navigation: { paddingHorizontal: 24, paddingTop: 4 },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24 },
-  title: { fontFamily: fonts.serif, fontSize: 36, color: colors.primary, textAlign: 'center' },
+  title: { ...titleSizes.screenTitle, color: colors.primary, textAlign: 'center' },
   subtitle: { fontSize: 15, color: colors.text, textAlign: 'center', marginTop: 8 },
   form: { gap: 14, marginTop: 28 },
   error: { color: '#A75A5A', fontSize: 14, textAlign: 'center' },

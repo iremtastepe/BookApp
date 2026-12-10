@@ -11,6 +11,10 @@ public class RatedBookDto
     public string? CoverImageUrl { get; set; }
     public decimal Rating { get; set; }
 
+    // Gecerli tur: kullanicinin sectigi tur, yoksa katalogdaki tur (bilinmiyorsa null).
+    // Aylik ozette "Ayın türü" en yuksek puanli kitabin turudur.
+    public string? Genre { get; set; }
+
     // Tamamlanma tarihi parçaları (kısmi olabilir, hepsi null ise tarih bilinmiyor)
     public int? FinishedYear { get; set; }
     public int? FinishedMonth { get; set; }

@@ -90,6 +90,7 @@ public class ReadingGoalService : IReadingGoalService
                 FinishedDay = ub.FinishedDay,
                 Rating = ub.Rating,
                 Review = ub.Review,
+                PageCount = ub.PageCount,
                 ArchivedAt = ub.ArchivedAt
             }).ToList()
         };

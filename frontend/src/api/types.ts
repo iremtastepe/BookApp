@@ -218,6 +218,7 @@ export type RatedBookDto = {
   author: string;
   coverImageUrl: string | null;
   rating: number;
+  genre: string | null;
   finishedYear: number | null;
   finishedMonth: number | null;
   finishedDay: number | null;
@@ -252,6 +253,7 @@ export type MonthlyReadBookDto = {
   finishedDay: number | null;
   rating: number | null;
   review: string | null;
+  pageCount: number | null;
   archivedAt: string | null;
 };
 
@@ -266,6 +268,8 @@ export type MonthlyReadSummaryDto = {
 };
 
 export type OverviewStatisticsDto = {
+  year: number | null; // null: tum zamanlar; dolu: o yil (toplam/durum: o yil eklenenler, okuma bilgileri: o yil bitirilenler)
+  readCount: number; // bitirilen kitap sayisi (yil verilirse o yil); arsivdeki okunmuslar dahil
   totalBooks: number; // arsivdeki kitaplar dahil
   statusCounts: StatusCountDto[]; // 5 durumun hepsi her zaman listelenir
   favoriteCount: number;

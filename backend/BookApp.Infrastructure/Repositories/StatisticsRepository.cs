@@ -28,6 +28,7 @@ public class StatisticsRepository : IStatisticsRepository
         Author = ub.Book.Author,
         CoverImageUrl = ub.CustomCoverUrl ?? ub.Book.CoverImageUrl,
         Rating = ub.Rating!.Value,
+        Genre = ub.Genre ?? ub.Book.Genre,
         FinishedYear = ub.FinishedYear,
         FinishedMonth = ub.FinishedMonth,
         FinishedDay = ub.FinishedDay,
@@ -57,16 +58,19 @@ public class StatisticsRepository : IStatisticsRepository
         return query;
     }
 
-    public Task<Dictionary<ReadingStatus, int>> GetStatusCountsAsync(int userId)
+    // Kitaplikta duran kitaplarin durum sayilari (Ana Sayfa'daki Toplam / Okunan / Okumadim).
+    // Arsivdeki kitaplar kitaplikta gorunmedigi icin burada da sayilmaz; okuma gecmisi (hedef, aylik/yillik) etkilenmez.
+    public Task<Dictionary<ReadingStatus, int>> GetStatusCountsAsync(int userId, int? addedYear = null)
         => _context.UserBooks
             .AsNoTracking()
-            .Where(ub => ub.UserId == userId)
+            .Where(ub => ub.UserId == userId && ub.ArchivedAt == null)
+            .Where(ub => addedYear == null || ub.AddedAt.Year == addedYear)
             .GroupBy(ub => ub.Status)
             .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Status, x => x.Count);
 
-    public Task<int> GetFavoriteCountAsync(int userId)
-        => ReadBooks(userId)
+    public Task<int> GetFavoriteCountAsync(int userId, int? year = null)
+        => ReadBooks(userId, year)
             .CountAsync(ub => ub.IsFavorite);
 
     public Task<int> GetReadCountAsync(int userId, int? year = null, int? month = null)
@@ -92,8 +96,8 @@ public class StatisticsRepository : IStatisticsRepository
             .Select(ub => ub.Genre ?? ub.Book.Genre)
             .CountAsync(genre => genre == null || genre.Trim() == "");
 
-    public Task<List<RatedBookDto>> GetTopRatedReadBooksAsync(int userId, int take)
-        => ReadBooks(userId)
+    public Task<List<RatedBookDto>> GetTopRatedReadBooksAsync(int userId, int take, int? year = null)
+        => ReadBooks(userId, year)
             .Where(ub => ub.Rating != null)
             .OrderByDescending(ub => ub.Rating)
             // Eşit puanda: tarihi olanlar önce (false < true), sonra en yeni tamamlanan.
@@ -115,8 +119,8 @@ public class StatisticsRepository : IStatisticsRepository
             .Select(ToRatedBookDto)
             .ToListAsync();
 
-    public Task<List<RatingBucketDto>> GetReadRatingCountsAsync(int userId)
-        => ReadBooks(userId)
+    public Task<List<RatingBucketDto>> GetReadRatingCountsAsync(int userId, int? year = null)
+        => ReadBooks(userId, year)
             .Where(ub => ub.Rating != null)
             .GroupBy(ub => ub.Rating!.Value)
             .Select(g => new RatingBucketDto { Rating = g.Key, Count = g.Count() })

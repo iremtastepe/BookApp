@@ -1,7 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { archiveItem, restoreItem } from '../api/libraryItem';
 
 import { AppButton } from '../components/AppButton';
 import { BackButton } from '../components/BackButton';
@@ -16,6 +19,7 @@ import { StatusPill } from '../components/book/StatusPill';
 import { StatusSection } from '../components/book/StatusSection';
 import { useLibraryItem } from '../hooks/useLibraryItem';
 import { colors, fonts } from '../theme/colors';
+import { titleSizes } from '../theme/tokens';
 
 // Bu uzunluktan uzun açıklamalar kısaltılır ("Devamını oku").
 const LONG_DESCRIPTION = 140;
@@ -34,6 +38,32 @@ export default function LibraryBookScreen() {
   const factLine = record === null ? '' : facts(record.genre, record.pageCount);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/library'));
+
+  // Arsive kaldirma onayla yapilir. Kitap kitapliktan gizlenir; bilgileri silinmez,
+  // istatistik ve hedef sayilari degismez (backend kurali).
+  function askArchive() {
+    if (record === null) return;
+    const id = record.id;
+    setConfirmation({
+      title: 'Arşive kaldırılsın mı?',
+      lines: [
+        'Kitap, kitaplığındaki raflarda görünmez.',
+        'Durumu, tarihleri, puanı ve yorumu silinmez; istatistik ve hedeflerin değişmez.',
+        'İstediğin zaman Arşiv ekranından geri alabilirsin.',
+      ],
+      confirmLabel: 'Arşive Kaldır',
+      onConfirm: () => {
+        setStatusOpen(false);
+        void item.save('archive', () => archiveItem(id), () => 'Kitap arşive kaldırıldı.');
+      },
+    });
+  }
+
+  function restore() {
+    if (record === null) return;
+    const id = record.id;
+    void item.save('archive', () => restoreItem(id), () => 'Kitap kitaplığına geri döndü.');
+  }
 
   // Puan veya yorum varsa "Favori, puan ve yorum" bolumu en uste alinir (kitabin ozeti gibi).
   const opinionFirst = record !== null && (record.rating !== null || (record.review ?? '').trim() !== '');
@@ -83,7 +113,21 @@ export default function LibraryBookScreen() {
             </Text>
           ) : null}
           {record.archivedAt !== null ? (
-            <Text style={styles.warning}>Bu kitap arşivde; yalnızca görüntülenebilir.</Text>
+            <View style={styles.archivedBox}>
+              <Text style={styles.archivedText}>Bu kitap arşivde; yalnızca görüntülenebilir.</Text>
+              <Pressable
+                onPress={restore}
+                disabled={item.saving !== null}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.restoreButton, pressed && styles.pressed]}>
+                {item.saving === 'archive' ? (
+                  <ActivityIndicator color={colors.surface} />
+                ) : (
+                  <Text style={styles.restoreText}>Arşivden Çıkar</Text>
+                )}
+              </Pressable>
+              <Notice item={item} field="archive" />
+            </View>
           ) : null}
 
           <View style={styles.hero}>
@@ -152,6 +196,26 @@ export default function LibraryBookScreen() {
             book={record}
           />
           {opinionFirst ? null : opinion}
+
+          {record.archivedAt === null ? (
+            <View style={styles.archiveArea}>
+              <Pressable
+                onPress={askArchive}
+                disabled={item.saving !== null}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.archiveButton, pressed && styles.pressed]}>
+                {item.saving === 'archive' ? (
+                  <ActivityIndicator color={colors.primary} />
+                ) : (
+                  <>
+                    <SymbolView name={{ ios: 'archivebox', android: 'inventory_2', web: 'inventory_2' }} size={18} tintColor={colors.primary} />
+                    <Text style={styles.archiveText}>Arşive Kaldır</Text>
+                  </>
+                )}
+              </Pressable>
+              <Notice item={item} field="archive" />
+            </View>
+          ) : null}
         </ScrollView>
       )}
 
@@ -174,7 +238,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 4,
   },
-  topTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.primary },
+  topTitle: { ...titleSizes.barTitle, color: colors.primary },
   topSpacer: { width: 42 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
   centerTitle: { fontFamily: fonts.serif, fontSize: 27, color: colors.primary, textAlign: 'center' },
@@ -192,6 +256,37 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: 12,
   },
+  pressed: { opacity: 0.8 },
+  archivedBox: {
+    backgroundColor: colors.tint,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 12,
+    gap: 10,
+  },
+  archivedText: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 19, color: colors.primary },
+  restoreButton: {
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  restoreText: { fontFamily: fonts.bold, fontSize: 15, color: colors.surface },
+  archiveArea: { gap: 8, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 16 },
+  archiveButton: {
+    height: 48,
+    flexDirection: 'row',
+    gap: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  archiveText: { fontFamily: fonts.bold, fontSize: 15, color: colors.primary },
   hero: {
     backgroundColor: colors.tint,
     borderRadius: 22,

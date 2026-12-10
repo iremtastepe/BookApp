@@ -29,7 +29,12 @@ export function uploadCover(id: number, photo: { uri: string; mimeType?: string 
 // Kullanicinin fotografini kaldirir; katalog kapagi (varsa) geri gelir.
 export const removeCover = (id: number) => api.delete<UserBookDto>(`/api/Library/${id}/cover`);
 
-export const getLibraryItem = (id: number) => api.get<UserBookDto>(`/api/Library/${id}`);
+// Arsive kaldirir / arsivden geri getirir. Durum, ilerleme, tarih, puan ve yorum korunur.
+// Hatalar: 404 kayit yok, 409 zaten arsivde / zaten arsivde degil.
+export const archiveItem = (id: number) => api.post<UserBookDto>(`/api/Library/${id}/archive`);
+export const restoreItem = (id: number) => api.post<UserBookDto>(`/api/Library/${id}/restore`);
+
+export const getLibraryItem =(id: number) => api.get<UserBookDto>(`/api/Library/${id}`);
 
 export const updateProgress = (id: number, currentPage: number | null, localDate: LocalDate) =>
   api.put<UserBookDto>(`/api/Library/${id}/progress`, { currentPage, localDate } satisfies UpdateProgressRequest);

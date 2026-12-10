@@ -26,19 +26,25 @@ public class StatisticsService : IStatisticsService
         _statisticsRepository = statisticsRepository;
     }
 
-    public async Task<OverviewStatisticsDto> GetOverviewAsync(int userId)
+    public async Task<OverviewStatisticsDto> GetOverviewAsync(int userId, int? year = null)
     {
+        if (year.HasValue)
+            DateValidator.ValidateYearRange(year.Value);
+
         // Sorgular sırayla çalışır: tek DbContext aynı anda birden fazla sorguyu kaldırmaz
-        var statusCounts = await _statisticsRepository.GetStatusCountsAsync(userId);
-        var favoriteCount = await _statisticsRepository.GetFavoriteCountAsync(userId);
-        var authorCounts = await _statisticsRepository.GetReadAuthorCountsAsync(userId);
-        var genreCounts = await _statisticsRepository.GetReadGenreCountsAsync(userId);
-        var genreMissingCount = await _statisticsRepository.GetReadGenreMissingCountAsync(userId);
-        var topRatedBooks = await _statisticsRepository.GetTopRatedReadBooksAsync(userId, TopCount);
-        var ratingCounts = await _statisticsRepository.GetReadRatingCountsAsync(userId);
+        var statusCounts = await _statisticsRepository.GetStatusCountsAsync(userId, year);
+        var readCount = await _statisticsRepository.GetReadCountAsync(userId, year);
+        var favoriteCount = await _statisticsRepository.GetFavoriteCountAsync(userId, year);
+        var authorCounts = await _statisticsRepository.GetReadAuthorCountsAsync(userId, year);
+        var genreCounts = await _statisticsRepository.GetReadGenreCountsAsync(userId, year);
+        var genreMissingCount = await _statisticsRepository.GetReadGenreMissingCountAsync(userId, year);
+        var topRatedBooks = await _statisticsRepository.GetTopRatedReadBooksAsync(userId, TopCount, year);
+        var ratingCounts = await _statisticsRepository.GetReadRatingCountsAsync(userId, year);
 
         return new OverviewStatisticsDto
         {
+            Year = year,
+            ReadCount = readCount,
             TotalBooks = statusCounts.Values.Sum(),
             StatusCounts = BuildStatusCounts(statusCounts),
             FavoriteCount = favoriteCount,

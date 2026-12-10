@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { FilterKey, filterOptions, SortKey, sortOptions } from '../../api/library';
 import { LibraryViewMode } from '../../hooks/useLibraryViewMode';
 import { fonts } from '../../theme/colors';
-import { palette, woodTones } from '../../theme/tokens';
+import { palette, titleSizes, woodTones } from '../../theme/tokens';
 import { WoodTheme, WoodThemeId, woodThemes } from '../../theme/woodThemes';
 import { statusInfo } from './bookInfo';
 
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   heading: { flex: 1, minWidth: 0 },
-  title: { fontFamily: fonts.serif, fontSize: 34, color: palette.bordeaux },
+  title: { ...titleSizes.screenTitle, color: palette.bordeaux },
   subtitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -2 },
   rule: { width: 16, height: 1.5, borderRadius: 1, backgroundColor: woodTones.gilt },
   subtitle: { fontFamily: fonts.sans, fontSize: 12, color: palette.inkMuted },

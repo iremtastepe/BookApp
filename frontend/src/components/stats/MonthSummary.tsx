@@ -27,6 +27,22 @@ type Props = {
 };
 
 const names = (items: NameCountDto[]) => items.map((x) => x.name).join(', ');
+const unique = (values: (string | null)[]) => [...new Set(values.map((v) => v?.trim() ?? '').filter((v) => v !== ''))];
+
+// Ayin yazari ve turu: o ay en yuksek puan verilen kitap(lar)in yazari ve turu. Ayni en yuksek puani
+// paylasan kitaplar varsa hepsi yazilir. Hic puan verilmemisse en cok okunan yazar/tur gosterilir.
+function monthLeaders(data: MonthlyStatisticsDto): { author: string; genre: string } {
+  const top = data.highestRatedBooks;
+  if (top.length > 0) {
+    const authors = unique(top.map((b) => b.author));
+    const genres = unique(top.map((b) => b.genre));
+    return { author: authors.join(', ') || '—', genre: genres.join(', ') || '—' };
+  }
+  return {
+    author: data.topAuthors.length > 0 ? names(data.topAuthors) : '—',
+    genre: data.topGenres.length > 0 ? names(data.topGenres) : '—',
+  };
+}
 
 export function MonthSummary({ month, firstIndex, lastIndex, data, books, error, onRetry, onMonth }: Props) {
   const selected = monthIndex(month);
@@ -85,9 +101,9 @@ export function MonthSummary({ month, firstIndex, lastIndex, data, books, error,
           </View>
 
           <View style={styles.facts}>
-            <Fact label="Ayın yazarı" value={data.topAuthors.length > 0 ? names(data.topAuthors) : '—'} />
+            <Fact label="Ayın yazarı" value={monthLeaders(data).author} />
             <View style={styles.factDivider} />
-            <Fact label="Ayın türü" value={data.topGenres.length > 0 ? names(data.topGenres) : '—'} />
+            <Fact label="Ayın türü" value={monthLeaders(data).genre} />
           </View>
 
           {highest !== null ? <RatedRow label="En yüksek puan" book={highest} /> : null}

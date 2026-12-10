@@ -3,6 +3,7 @@
 import { AddDateKind, isSameDate, LocalDate, PartialDate, todayUtc, validateAddDates } from '../utils/dates';
 import { ApiError } from './ApiError';
 import { api } from './client';
+import { updateGenre } from './genres';
 import {
   AddableStatus,
   AddToLibraryRequest,
@@ -93,6 +94,8 @@ export const updateReviewAndRating = (userBookId: number, request: UpdateReviewR
 //   1) 'add'         POST /api/Library                    kitabi kitapliga ekler (durum: Okumadim)
 //   2) 'status'      PUT  /api/Library/{id}/status        durumu (ve Okudum icin bitis tarihini) ayarlar
 //   3) 'startedDate' PUT  /api/Library/{id}/started-date  baslangic tarihini ayarlar
+//   +  'pageCount'   PUT  /api/Library/{id}/page-count    sayfa sayisi katalogdakinden farkliysa (ekledikten hemen sonra)
+//   +  'genre'       PUT  /api/Library/{id}/genre         kullanici katalogdakinden farkli bir tur sectiyse
 // Sira onemlidir: baslangic tarihi yalnizca Okuyorum/Okudum durumunda girilebilir (once durum), Okudum'da
 // baslangic bitisten sonra olamaz (bitis durumla birlikte kaydedilir).
 //
@@ -100,7 +103,7 @@ export const updateReviewAndRating = (userBookId: number, request: UpdateReviewR
 // icindeki `progress` ile addBookWithDetails yeniden cagrilir: tamamlanan adimlar (ozellikle 'add') TEKRAR
 // YAPILMAZ, islem kaldigi adimdan devam eder; boylece ayni kitap iki kez eklenmeye calisilmaz.
 
-export type AddStep = 'add' | 'status' | 'startedDate' | 'review';
+export type AddStep = 'add' | 'pageCount' | 'status' | 'startedDate' | 'review' | 'genre';
 
 // Kullanicinin kitap eklerken sectigi bilgiler.
 //   NotStarted, NextUp : yalnizca durum
@@ -119,6 +122,10 @@ export type AddDetails = {
   finishedUnknown?: boolean;
   rating?: number | null; // 1-5, 0.5 adimli
   review?: string;
+  // Kullanicinin sectigi tur; null/undefined: katalogdaki tur gecerli kalir (istek atilmaz).
+  genre?: string | null;
+  // Kullanicinin nushasinin sayfa sayisi. undefined: katalogdaki sayi kalir (istek atilmaz); null: bilinmiyor.
+  pageCount?: number | null;
 };
 
 // Islemin nerede kaldigi. Ekran bunu state'te tutar ve PartialAddError.progress ile gunceller.
@@ -146,6 +153,8 @@ const PARTIAL_MESSAGES: Record<Exclude<AddStep, 'add'> | 'startedDateReading', s
   startedDateReading:
     "Kitap 'Okuyorum' olarak eklendi ancak seçtiğiniz başlangıç tarihi kaydedilemedi; şu an başlangıç tarihi bugün görünüyor.",
   review: 'Kitap kitaplığınıza eklendi ve okuma durumu kaydedildi ancak puan veya yorum kaydedilemedi.',
+  genre: 'Kitap kitaplığınıza eklendi ancak seçtiğiniz tür kaydedilemedi.',
+  pageCount: 'Kitap kitaplığınıza eklendi ancak sayfa sayısı kaydedilemedi.',
 };
 
 // Kitap kitapliga EKLENDI ama sonraki bir adim (durum veya baslangic tarihi) basarisiz oldu.
@@ -191,6 +200,8 @@ export function planAddSteps(
   currentStatus: ReadingStatus | null = null,
 ): AddStep[] {
   const steps: AddStep[] = ['add'];
+  // Sayfa sayisi durumdan ONCE: Okudum'da ilerleme bu sayiya gore tamamlanir.
+  if (details.pageCount !== undefined) steps.push('pageCount');
   const serverAssignsNow =
     currentStatus === null || currentStatus === ReadingStatus.NotStarted || currentStatus === ReadingStatus.NextUp;
 
@@ -225,6 +236,11 @@ export function planAddSteps(
   // Puan / yorum yalnizca Okudum'da ve en az biri doluysa gonderilir (zorunlu degil).
   if (details.status === ReadingStatus.Read && reviewPayload(details) !== null) {
     steps.push('review');
+  }
+
+  // Tur her durumda secilebilir; yalnizca kullanici bir tur sectiyse gonderilir.
+  if (details.genre) {
+    steps.push('genre');
   }
 
   return steps;
@@ -309,6 +325,12 @@ export async function addBookWithDetails(
         userBook = await updateStatus(userBook!.id, details.status, extra);
         appliedStatus = details.status;
         appliedFinishedKey = finishedKey(details);
+      } else if (step === 'pageCount') {
+        userBook = await api.put<UserBookDto>(`/api/Library/${userBook!.id}/page-count`, {
+          pageCount: details.pageCount ?? null,
+        });
+      } else if (step === 'genre') {
+        userBook = await updateGenre(userBook!.id, details.genre!);
       } else if (step === 'review') {
         userBook = await updateReviewAndRating(userBook!.id, reviewPayload(details)!);
       } else {

@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { percentOf } from '../../api/goals';
 import { colors, fonts } from '../../theme/colors';
-import { palette } from '../../theme/tokens';
+import { palette, titleSizes } from '../../theme/tokens';
 import { ProgressBar } from '../ProgressBar';
 
 export type Icon = SymbolViewProps['name'];
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
 
   card: { backgroundColor: colors.surface, borderRadius: 20, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 14, ...shadow },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardTitle: { flex: 1, fontFamily: fonts.serifBold, fontSize: 22, color: colors.primary },
+  cardTitle: { flex: 1, ...titleSizes.cardTitle, color: colors.primary },
 
   tabs: { flexDirection: 'row', gap: 8 },
   tab: {

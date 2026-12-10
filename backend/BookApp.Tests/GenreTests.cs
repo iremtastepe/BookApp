@@ -248,4 +248,35 @@ public class UserBookGenreEndpointTests : IClassFixture<CustomWebApplicationFact
         Assert.Equal(1, overview.TopGenres.Single(g => g.Name == "Romantik").Count);
         Assert.Equal(1, overview.GenreMissingCount);
     }
+    // Aylik ozetteki "Ayın türü" en yuksek puanli kitabin turudur: puanli kitap listesi gecerli turu tasir.
+    [Fact]
+    public async Task MonthlyHighestRatedBook_CarriesEffectiveGenre()
+    {
+        var client = await CreateClientAsync("genre_month_top@test.com");
+        var top = await AddAsync(client, (await CreateBookAsync(client, "Ayın Kitabı", "Roman")).Id);
+        var other = await AddAsync(client, (await CreateBookAsync(client, "Diğer Kitap", "Fantastik")).Id);
+        (await PutGenreAsync(client, top.Id, "Romantik")).EnsureSuccessStatusCode();
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            foreach (var (id, rating) in new[] { (top.Id, 5m), (other.Id, 3m) })
+            {
+                var ub = await db.UserBooks.SingleAsync(x => x.Id == id);
+                ub.Status = ReadingStatus.Read;
+                ub.FinishedYear = 2026;
+                ub.FinishedMonth = 11;
+                ub.FinishedDay = 10;
+                ub.Rating = rating;
+            }
+            await db.SaveChangesAsync();
+        }
+
+        var monthly = (await client.GetFromJsonAsync<MonthlyStatisticsDto>("/api/statistics/monthly?year=2026&month=11"))!;
+
+        var highest = Assert.Single(monthly.HighestRatedBooks);
+        Assert.Equal(top.Id, highest.UserBookId);
+        Assert.Equal("Romantik", highest.Genre); // kullanicinin secimi katalogdaki turu ezer
+        Assert.Equal("Fantastik", Assert.Single(monthly.LowestRatedBooks).Genre);
+    }
 }

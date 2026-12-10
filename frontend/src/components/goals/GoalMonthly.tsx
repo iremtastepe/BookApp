@@ -1,15 +1,18 @@
-// "Aylık Hedef" sekmesi: secilen ayin hedefi (yillik hedefin 12'de biri) ve o ay bitirilen kitaplar.
+// "Aylık Hedef" sekmesi: secilen ayin hedefi (yillik hedefin 12'de biri), o ay bitirilen kitaplar ve ayin ozeti
+// (tamamlanan, toplam sayfa, hedef durumu).
 
+import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { monthlyTarget, percentOf } from '../../api/goals';
 import { MonthlyReadBookDto, MonthlyReadSummaryDto } from '../../api/types';
 import { colors, fonts } from '../../theme/colors';
-import { woodTones } from '../../theme/tokens';
+import { palette, titleSizes, woodTones } from '../../theme/tokens';
 import { monthNameTr } from '../../utils/dates';
 import { BookCover } from '../BookCover';
 import { ProgressRing } from '../ProgressRing';
 import { fromIndex, YearMonth } from './GoalOverview';
+import { BookStack } from './Illustrations';
 import { Card, CardHeader, RING_TRACK } from './parts';
 import { PeriodPicker } from './PeriodPicker';
 
@@ -31,13 +34,20 @@ export function GoalMonthly({ month, now, minIndex, annualTarget, count, books, 
   const target = monthlyTarget(annualTarget);
   const percent = percentOf(count, target);
   const remaining = target !== null ? Math.max(0, target - count) : null;
+  // Toplam sayfa yalnizca o ayin BUTUN kitaplarinin sayfa sayisi biliniyorsa yazilir; biri bile bilinmiyorsa "–".
+  const monthList = books?.books ?? [];
+  const pagesKnown = monthList.length > 0 && monthList.every((b) => typeof b.pageCount === 'number' && b.pageCount > 0);
+  const totalPages = pagesKnown ? monthList.reduce((sum, b) => sum + (b.pageCount ?? 0), 0) : null;
+  const unknownPages = monthList.filter((b) => !(typeof b.pageCount === 'number' && b.pageCount > 0)).length;
+  const monthName = monthNameTr(month.month);
 
   return (
     <View style={styles.gap}>
       <PeriodPicker mode="month" value={month} minYear={fromIndex(minIndex).year} max={now} onChange={onMonth} />
 
-      <Card style={styles.goalCard}>
-        <ProgressRing percent={Math.min(100, percent)} size={120} thickness={10} color={colors.secondary} trackColor={RING_TRACK}>
+      <Card>
+        <View style={styles.goalCard}>
+        <ProgressRing percent={Math.min(100, percent)} size={104} thickness={9} color={colors.secondary} trackColor={RING_TRACK}>
           <Text style={styles.ringNumber}>{count}</Text>
           <Text style={styles.ringCaption}>{target !== null ? `/ ${target} kitap` : 'kitap'}</Text>
         </ProgressRing>
@@ -46,10 +56,7 @@ export function GoalMonthly({ month, now, minIndex, annualTarget, count, books, 
           {target !== null ? (
             <>
               <Text style={styles.goalPercent}>%{percent}</Text>
-              <Text style={styles.goalText}>
-                {remaining === 0 ? 'Bu ayın hedefini tamamladın!' : `Hedefe ${remaining} kitap kaldı.`}
-              </Text>
-              <Text style={styles.goalHint}>{`Yıllık hedefin (${annualTarget}) 12'ye bölünerek hesaplanır.`}</Text>
+              <Text style={styles.goalHint}>{`Yıllık hedefin (${annualTarget}) 12'ye bölünür.`}</Text>
             </>
           ) : (
             <>
@@ -65,10 +72,19 @@ export function GoalMonthly({ month, now, minIndex, annualTarget, count, books, 
             </>
           )}
         </View>
+        <BookStack width={78} variant="sparkle" />
+        </View>
+        {remaining !== null ? (
+          <View style={[styles.pill, remaining === 0 && styles.pillDone]}>
+            <Text style={[styles.pillText, remaining === 0 && styles.pillTextDone]}>
+              {remaining === 0 ? 'Bu ayki hedefini tamamladın' : `Hedefe ${remaining} kitap kaldı`}
+            </Text>
+          </View>
+        ) : null}
       </Card>
 
       <Card>
-        <CardHeader icon={{ ios: 'checkmark.seal', android: 'verified', web: 'verified' }} title={`${monthNameTr(month.month)} Ayında Bitirdiklerim`} />
+        <CardHeader icon={{ ios: 'checkmark.seal', android: 'verified', web: 'verified' }} title={`${monthName} Ayında Bitirdiklerim`} />
         {books === null ? (
           error !== null ? (
             <Pressable onPress={onRetry} accessibilityRole="button">
@@ -87,6 +103,41 @@ export function GoalMonthly({ month, now, minIndex, annualTarget, count, books, 
           </View>
         )}
       </Card>
+
+      <View style={styles.summary}>
+        <View style={styles.summaryArt}>
+          <BookStack width={74} variant="cup" />
+        </View>
+        <View style={styles.summaryHeader}>
+          <SymbolView name={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} size={20} tintColor={colors.primary} />
+          <Text style={styles.summaryTitle}>{monthName} Özeti</Text>
+        </View>
+        <View style={styles.summaryRow}>
+          <SummaryStat value={String(count)} label="Tamamlanan" />
+          <View style={styles.summaryDivider} />
+          <SummaryStat value={totalPages !== null ? totalPages.toLocaleString('tr-TR') : '–'} label="Toplam Sayfa" />
+          <View style={styles.summaryDivider} />
+          <SummaryStat value={target !== null ? `%${percent}` : '–'} label="Hedef Durumu" />
+        </View>
+        {unknownPages > 0 ? (
+          <Text style={styles.summaryNote}>
+            {unknownPages} kitabın sayfa sayısı bilinmediği için toplam sayfa yazılmadı. Kitabın sayfasından ekleyebilirsin.
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function SummaryStat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.summaryStat}>
+      <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+      <Text style={styles.summaryLabel} numberOfLines={1} adjustsFontSizeToFit>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -123,8 +174,23 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: { opacity: 0.7 },
 
-  goalCard: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  ringNumber: { fontFamily: fonts.serifBold, fontSize: 40, color: colors.primary, fontVariant: ['lining-nums'] },
+  goalCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pill: { alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 7, borderRadius: 999, backgroundColor: palette.cream },
+  pillDone: { backgroundColor: palette.secondaryTint },
+  pillText: { fontFamily: fonts.bold, fontSize: 13, color: colors.text },
+  pillTextDone: { color: colors.secondary },
+
+  summary: { borderRadius: 20, padding: 16, gap: 12, backgroundColor: palette.primaryTint, overflow: 'hidden' },
+  summaryArt: { position: 'absolute', right: 10, top: 2, opacity: 0.95 },
+  summaryHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  summaryTitle: { ...titleSizes.cardTitle, color: colors.primary },
+  summaryRow: { flexDirection: 'row' },
+  summaryStat: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
+  summaryValue: { fontFamily: fonts.serifBold, fontSize: 28, color: colors.primary, fontVariant: ['lining-nums'] },
+  summaryLabel: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
+  summaryDivider: { width: 1, marginVertical: 4, backgroundColor: colors.border },
+  summaryNote: { fontFamily: fonts.italic, fontSize: 12, color: colors.muted, textAlign: 'center' },
+  ringNumber: { fontFamily: fonts.serifBold, fontSize: 36, color: colors.primary, fontVariant: ['lining-nums'] },
   ringCaption: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
   goalInfo: { flex: 1, gap: 4 },
   goalTitle: { fontFamily: fonts.bold, fontSize: 15, color: colors.text },

@@ -25,6 +25,7 @@ import {
 } from '../components/stats/StatsCards';
 import { useLoad } from '../hooks/useLoad';
 import { colors, fonts } from '../theme/colors';
+import { titleSizes } from '../theme/tokens';
 
 const MIN_INDEX = MIN_GOAL_YEAR * 12;
 
@@ -34,6 +35,7 @@ const fetchYears = () => fetchYearly(new Date().getFullYear());
 export default function StatisticsScreen() {
   const today = new Date();
   const now: YearMonth = { year: today.getFullYear(), month: today.getMonth() + 1 };
+
 
   const overview = useLoad(fetchOverview);
   const yearly = useLoad(fetchYears);
@@ -168,7 +170,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   headerText: { flex: 1 },
-  title: { fontFamily: fonts.serifBold, fontSize: 34, lineHeight: 38, color: colors.primary },
+  title: { ...titleSizes.screenTitle, color: colors.primary },
   subtitle: { fontFamily: fonts.italic, fontSize: 13, color: colors.muted },
   tiles: { flexDirection: 'row', gap: 8 },
   loading: { fontFamily: fonts.sans, fontSize: 14, color: colors.muted, textAlign: 'center', marginTop: 12 },

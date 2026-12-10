@@ -5,6 +5,12 @@ using System.Collections.Generic;
 // GET /api/Statistics/overview cevabı
 public class OverviewStatisticsDto
 {
+    // null: tüm zamanlar. Dolu: o yıl (toplam/durum: o yıl eklenenler; okuma bilgileri: o yıl bitirilenler)
+    public int? Year { get; set; }
+
+    // Bitirilen kitap sayısı (yıl verilirse o yıl bitirilenler). Arşivdeki okunmuş kitaplar da sayılır.
+    public int ReadCount { get; set; }
+
     // Kitaplıktaki TÜM kitaplar (durum fark etmez)
     public int TotalBooks { get; set; }
 

@@ -206,7 +206,7 @@ public class ArchiveStatisticsTests : IClassFixture<CustomWebApplicationFactory>
     }
  
     [Fact]
-    public async Task Overview_StillCountsArchivedBooks_AndMarksArchivedTopRatedBook()
+    public async Task Overview_DropsArchivedBooksFromTotals_AndMarksArchivedTopRatedBook()
     {
         var (client, archivedId, activeId) = await SetUpTwoReadBooksAsync("arch6_overview@test.com");
         var readingId = await CreateUserBookAsync(client, "Okunuyor", ub =>
@@ -224,10 +224,11 @@ public class ArchiveStatisticsTests : IClassFixture<CustomWebApplicationFactory>
         await ArchiveAsync(client, archivedId);
         await ArchiveAsync(client, readingId);
  
+        // Toplam ve durum sayilari kitapliktaki gibi: arsivdekiler dusulur
         var after = await GetAsync<OverviewStatisticsDto>(client, "/api/statistics/overview");
-        Assert.Equal(before.TotalBooks, after.TotalBooks);
-        Assert.Equal(2, after.StatusCounts.Single(s => s.Status == ReadingStatus.Read).Count);
-        Assert.Equal(1, after.StatusCounts.Single(s => s.Status == ReadingStatus.Reading).Count);
+        Assert.Equal(1, after.TotalBooks);
+        Assert.Equal(1, after.StatusCounts.Single(s => s.Status == ReadingStatus.Read).Count);
+        Assert.Equal(0, after.StatusCounts.Single(s => s.Status == ReadingStatus.Reading).Count);
         Assert.Equal(before.FavoriteCount, after.FavoriteCount);
  
         // En yüksek puanlılar: aynı kitaplar, aynı sıra; arşivli olan işaretli, aktif olan işaretsiz
@@ -269,8 +270,11 @@ public class ArchiveStatisticsTests : IClassFixture<CustomWebApplicationFactory>
  
         var before = await TakeSnapshotAsync(client);
  
+        // Arsivde: yalnizca genel bakistaki toplam ve "Okundu" sayisi bir azalir, okuma gecmisi aynen kalir
         await ArchiveAsync(client, archivedId);
-        Assert.Equal(before, await TakeSnapshotAsync(client));
+        Assert.Equal(
+            before with { OverviewTotalBooks = before.OverviewTotalBooks - 1, OverviewReadCount = before.OverviewReadCount - 1 },
+            await TakeSnapshotAsync(client));
  
         await RestoreAsync(client, archivedId);
         Assert.Equal(before, await TakeSnapshotAsync(client));

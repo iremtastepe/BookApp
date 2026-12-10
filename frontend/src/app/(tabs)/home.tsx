@@ -24,7 +24,7 @@ import { ReadingShelf } from '../../components/home/ReadingShelf';
 import { useBookcaseTheme } from '../../hooks/useBookcaseTheme';
 import { useLoad } from '../../hooks/useLoad';
 import { colors, fonts } from '../../theme/colors';
-import { palette, woodTones } from '../../theme/tokens';
+import { palette, titleSizes, woodTones } from '../../theme/tokens';
 
 type Icon = SymbolViewProps['name'];
 
@@ -80,6 +80,12 @@ const actions: { label: string; icon: Icon; color: string; onPress: () => void }
     icon: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' },
     color: colors.secondary,
     onPress: () => router.push('/statistics'),
+  },
+  {
+    label: 'Arşiv',
+    icon: { ios: 'archivebox', android: 'inventory_2', web: 'inventory_2' },
+    color: colors.primary,
+    onPress: () => router.push('/archive'),
   },
 ];
 
@@ -357,7 +363,7 @@ const styles = StyleSheet.create({
 
   card: { backgroundColor: CARD, borderRadius: 18, borderWidth: 1, borderColor: CARD_BORDER, padding: 14, gap: 12, ...shadow },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heading: { flex: 1, fontFamily: fonts.serifBold, fontSize: 22, color: colors.primary },
+  heading: { flex: 1, ...titleSizes.cardTitle, color: colors.primary },
   action: { fontFamily: fonts.sans, fontSize: 13, color: colors.secondary },
 
   goalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },

@@ -44,6 +44,7 @@ function RootNavigator() {
         <Stack.Screen name="library-book" />
         <Stack.Screen name="statistics" />
         <Stack.Screen name="genre-fill" />
+        <Stack.Screen name="archive" />
       </Stack.Protected>
     </Stack>
   );

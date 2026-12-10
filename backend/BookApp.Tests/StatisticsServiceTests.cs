@@ -178,10 +178,10 @@ public class StatisticsServiceTests
         public int UndatedReadCount { get; set; }
         public List<RatedBookDto> RatedReadBooks { get; set; } = new();
 
-        public Task<Dictionary<ReadingStatus, int>> GetStatusCountsAsync(int userId) =>
+        public Task<Dictionary<ReadingStatus, int>> GetStatusCountsAsync(int userId, int? addedYear = null) =>
             Task.FromResult(StatusCounts);
 
-        public Task<int> GetFavoriteCountAsync(int userId) => Task.FromResult(FavoriteCount);
+        public Task<int> GetFavoriteCountAsync(int userId, int? year = null) => Task.FromResult(FavoriteCount);
 
         public Task<int> GetReadCountAsync(int userId, int? year = null, int? month = null) =>
             Task.FromResult(0);
@@ -195,10 +195,10 @@ public class StatisticsServiceTests
         public Task<int> GetReadGenreMissingCountAsync(int userId, int? year = null, int? month = null) =>
             Task.FromResult(ReadGenreMissingCount);
 
-        public Task<List<RatedBookDto>> GetTopRatedReadBooksAsync(int userId, int take) =>
+        public Task<List<RatedBookDto>> GetTopRatedReadBooksAsync(int userId, int take, int? year = null) =>
             Task.FromResult(TopRatedReadBooks);
 
-        public Task<List<RatingBucketDto>> GetReadRatingCountsAsync(int userId) =>
+        public Task<List<RatingBucketDto>> GetReadRatingCountsAsync(int userId, int? year = null) =>
             Task.FromResult(ReadRatingCounts);
 
         public Task<List<YearCountDto>> GetReadCountsByYearAsync(int userId) =>

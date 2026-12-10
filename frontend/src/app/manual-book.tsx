@@ -13,6 +13,7 @@ import { BackButton } from '../components/BackButton';
 import { BookCover } from '../components/BookCover';
 import { GenreSelect } from '../components/GenreSelect';
 import { colors, fonts } from '../theme/colors';
+import { titleSizes } from '../theme/tokens';
 import { CoverPhoto, pickCoverPhoto, setAddCover } from '../utils/coverPhoto';
 import { cleanIsbn, validateIsbn } from '../utils/isbn';
 
@@ -284,7 +285,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   navigation: { paddingHorizontal: 24, paddingTop: 4 },
   content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 32 },
-  title: { fontFamily: fonts.serif, fontSize: 34, color: colors.primary, textAlign: 'center' },
+  title: { ...titleSizes.screenTitle, color: colors.primary, textAlign: 'center' },
   subtitle: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.muted, textAlign: 'center', marginTop: 8 },
   coverButton: { alignSelf: 'center', marginTop: 24 },
   pressed: { opacity: 0.85 },

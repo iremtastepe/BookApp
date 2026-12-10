@@ -12,7 +12,7 @@ import { getBook } from '../api/books';
 import { getLibraryItem } from '../api/libraryItem';
 import { BookResponse, UserBookDto } from '../api/types';
 
-export type FieldKey = 'status' | 'pageCount' | 'currentPage' | 'started' | 'finished' | 'favorite' | 'rating' | 'review' | 'cover' | 'genre';
+export type FieldKey = 'status' | 'pageCount' | 'currentPage' | 'started' | 'finished' | 'favorite' | 'rating' | 'review' | 'cover' | 'genre' | 'archive';
 
 export type FieldNotice = { field: FieldKey; ok: boolean; text: string };
 

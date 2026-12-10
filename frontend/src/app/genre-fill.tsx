@@ -15,6 +15,7 @@ import { GenreChips } from '../components/GenreChips';
 import { ProgressBar } from '../components/ProgressBar';
 import { useLoad } from '../hooks/useLoad';
 import { colors, fonts } from '../theme/colors';
+import { titleSizes } from '../theme/tokens';
 
 export default function GenreFillScreen() {
   const list = useLoad(fetchBooksMissingGenre);
@@ -119,7 +120,7 @@ export default function GenreFillScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 4 },
-  topTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.primary },
+  topTitle: { ...titleSizes.barTitle, color: colors.primary },
   topSpacer: { width: 42 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
   centerText: { fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center' },

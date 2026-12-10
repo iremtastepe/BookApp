@@ -3,9 +3,11 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Keyboard,
   LayoutAnimation,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -24,16 +26,19 @@ import {
   validateAddDetails,
 } from '../api/books';
 import { uploadCover } from '../api/libraryItem';
-import { clearAddCover, getAddCover } from '../utils/coverPhoto';
+import { clearAddCover, CoverPhoto, getAddCover, pickCoverPhoto } from '../utils/coverPhoto';
 import { AddableStatus, ReadingStatus } from '../api/types';
 import { AppButton } from '../components/AppButton';
+import { AppInput } from '../components/AppInput';
 import { BackButton } from '../components/BackButton';
 import { BookCover } from '../components/BookCover';
 import { DateField } from '../components/DateField';
+import { GenreSelect } from '../components/GenreSelect';
 import { RatingReview } from '../components/RatingReview';
 import { StatusCards, statusLabel, statusOption } from '../components/StatusCards';
 import { useLoad } from '../hooks/useLoad';
 import { colors, fonts } from '../theme/colors';
+import { titleSizes } from '../theme/tokens';
 import {
   AddDateState,
   addDatesFor,
@@ -47,6 +52,18 @@ import {
 
 // Bu uzunluktan uzun açıklamalar kısaltılır ("Devamını oku").
 const LONG_DESCRIPTION = 110;
+const MAX_PAGES = 10000;
+
+// Sayfa sayisi alani -> gonderilecek deger. undefined: katalogdaki sayi aynen kalir (istek yok).
+// Gecersizse { error }.
+function pageCountChoice(text: string | null, catalog: number | null): { value: number | null | undefined } | { error: string } {
+  if (text === null) return { value: undefined }; // kullanici alana dokunmadi
+  const trimmed = text.trim();
+  if (trimmed === '') return { value: catalog !== null ? null : undefined };
+  const value = Number(trimmed);
+  if (!/^\d+$/.test(trimmed) || value < 1 || value > MAX_PAGES) return { error: `Sayfa sayısı 1 ile ${MAX_PAGES} arasında olmalı.` };
+  return { value: value === catalog ? undefined : value };
+}
 
 function messageOf(e: unknown): string {
   if (e instanceof ApiError) return e.message;
@@ -65,7 +82,7 @@ const formatRating = (rating: number) => String(rating).replace('.', ',');
 export default function BookDetailsScreen() {
   const { bookId } = useLocalSearchParams<{ bookId?: string }>();
   const id = Number(bookId);
-  const [photo] = useState(() => getAddCover(id));
+  const [photo, setPhoto] = useState<CoverPhoto | null>(() => getAddCover(id));
   const insets = useSafeAreaInsets();
 
   // Önceki ekrandaki ISBN alanının klavyesi açık kalmış olabilir (örn. "Ara" düğmesine dokunulduğunda
@@ -95,6 +112,10 @@ export default function BookDetailsScreen() {
   // "Okudum" seçiliyken görünür ve gönderilir.
   const [rating, setRating] = useState<number | null>(null);
   const [review, setReview] = useState('');
+  // Kullanicinin sectigi tur. null: katalogdaki tur (varsa) gecerli; ekranda o gorunur.
+  const [genre, setGenre] = useState<string | null>(null);
+  // Sayfa sayisi alani. null: kullanici dokunmadi, katalogdaki sayi (varsa) gorunur.
+  const [pages, setPages] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
 
   // İşlem durumu
@@ -161,8 +182,46 @@ export default function BookDetailsScreen() {
     ...addDatesFor(dates, status),
     rating: isRead ? rating : null,
     review: isRead ? review : '',
+    // Katalogdakiyle ayni tur secildiyse istek gerekmez.
+    genre: genre !== null && genre !== book?.genre ? genre : null,
   };
+  const pageChoice = pageCountChoice(pages, book?.pageCount ?? null);
+  const pagesProblem = 'error' in pageChoice ? pageChoice.error : null;
+  if ('value' in pageChoice && pageChoice.value !== undefined) details.pageCount = pageChoice.value;
   const problem = validateAddDetails(details);
+  const pagesText = pages ?? (book?.pageCount != null ? String(book.pageCount) : '');
+  const pagesFromCatalog = pages === null && book?.pageCount != null;
+
+  // Kapak: katalogda kapagi olmayan kitapta kullanici fotograf ceker veya secer; kitap eklenince yuklenir.
+  const canPickCover = book != null && (!book.coverImageUrl || photo !== null);
+
+  async function pick(source: 'camera' | 'library') {
+    const picked = await pickCoverPhoto(source);
+    if (picked === null) return;
+    if ('error' in picked) {
+      setError(picked.error);
+      return;
+    }
+    setPhoto(picked.photo);
+    setError('');
+  }
+
+  function choosePhoto() {
+    Keyboard.dismiss();
+    // Web'de coklu dugmeli Alert yok: dogrudan dosya secimi acilir.
+    if (Platform.OS === 'web') {
+      void pick('library');
+      return;
+    }
+    Alert.alert('Kapak fotoğrafı', 'Kitabın kapağını çek veya galeriden seç. Fotoğraf yalnızca senin kitaplığında görünür.', [
+      { text: 'Fotoğraf çek', onPress: () => void pick('camera') },
+      { text: 'Galeriden seç', onPress: () => void pick('library') },
+      ...(photo !== null
+        ? [{ text: 'Fotoğrafı kaldır', style: 'destructive' as const, onPress: () => { setPhoto(null); clearAddCover(id); } }]
+        : []),
+      { text: 'Vazgeç', style: 'cancel' as const },
+    ]);
+  }
 
   // Seçici sınırları: başlangıç bitişten sonra, bitiş başlangıçtan önce seçilemez (kısmi tarihlerle uyumlu).
   const startRange = startBounds(isRead ? (details.finishedDate ?? null) : null);
@@ -171,7 +230,7 @@ export default function BookDetailsScreen() {
   async function handleSubmit() {
     if (busy.current || book === null) return;
 
-    const invalid = validateAddDetails(details);
+    const invalid = pagesProblem ?? validateAddDetails(details);
     if (invalid !== null) {
       setError(invalid);
       return;
@@ -336,16 +395,28 @@ export default function BookDetailsScreen() {
         {/* Kitap kartı: krem zemin, gölgeli kapak, serif başlık */}
         <View style={styles.heroCard}>
           <View style={styles.heroRow}>
-            <View style={styles.coverShadow}>
-              <BookCover
-                title={book.title}
-                uri={photo?.uri ?? book.coverImageUrl}
-                width={78}
-                height={117}
-                radius={8}
-                fontSize={11}
-              />
-            </View>
+            <Pressable
+              onPress={choosePhoto}
+              disabled={!canPickCover || submitting}
+              accessibilityRole={canPickCover ? 'button' : undefined}
+              accessibilityLabel={canPickCover ? (photo !== null ? 'Kapak fotoğrafını değiştir' : 'Kapak fotoğrafı ekle') : undefined}
+              style={({ pressed }) => pressed && canPickCover && styles.pressed}>
+              <View style={styles.coverShadow}>
+                <BookCover
+                  title={book.title}
+                  uri={photo?.uri ?? book.coverImageUrl}
+                  width={78}
+                  height={117}
+                  radius={8}
+                  fontSize={11}
+                />
+              </View>
+              {canPickCover ? (
+                <View style={styles.cameraBadge}>
+                  <SymbolView name={{ ios: 'camera.fill', android: 'photo_camera', web: 'photo_camera' }} size={14} tintColor={colors.surface} />
+                </View>
+              ) : null}
+            </Pressable>
 
             <View style={styles.heroTexts}>
               <Text style={styles.heroTitle} numberOfLines={3}>
@@ -357,6 +428,11 @@ export default function BookDetailsScreen() {
               {facts.length > 0 ? (
                 <Text style={styles.heroFacts} numberOfLines={2}>
                   {facts.join('  ·  ')}
+                </Text>
+              ) : null}
+              {canPickCover ? (
+                <Text style={styles.coverHint} onPress={choosePhoto} accessibilityRole="button">
+                  {photo !== null ? 'Kapak fotoğrafın eklenecek · değiştir' : 'Kapak yok · fotoğrafını ekle'}
                 </Text>
               ) : null}
             </View>
@@ -379,6 +455,38 @@ export default function BookDetailsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Bu kitap senin için ne durumda?</Text>
           <StatusCards value={status} onChange={handleSelectStatus} disabled={submitting || statusLocked} />
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Türü</Text>
+          {/* Secili ture tekrar dokunmak secimi kaldirir (katalogdaki ture doner). */}
+          <GenreSelect
+            value={genre ?? book.genre}
+            onSelect={(g) => setGenre((current) => (current === g ? null : g))}
+            disabled={submitting || progress.completed.includes('genre')}
+            placeholder="Tür seç · isteğe bağlı"
+          />
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Sayfa sayısı</Text>
+          <AppInput
+            icon={{ ios: 'doc.text', android: 'description', web: 'description' }}
+            placeholder="Örn. 320 · isteğe bağlı"
+            value={pagesText}
+            onChangeText={(text) => {
+              setPages(text.replace(/[^0-9]/g, ''));
+              setError('');
+            }}
+            keyboardType="number-pad"
+            maxLength={5}
+            editable={!submitting && !progress.completed.includes('pageCount')}
+          />
+          {pagesProblem !== null ? (
+            <Text style={styles.problem}>{pagesProblem}</Text>
+          ) : pagesFromCatalog ? (
+            <Text style={styles.caption}>Kitap bilgilerinden geldi; senin baskın farklıysa değiştirebilirsin.</Text>
+          ) : null}
         </View>
 
         {isRead ? (
@@ -452,7 +560,7 @@ export default function BookDetailsScreen() {
           title={inPartial ? 'Tekrar Dene' : 'Kitaplığıma Ekle'}
           onPress={() => void handleSubmit()}
           loading={submitting}
-          disabled={problem !== null}
+          disabled={problem !== null || pagesProblem !== null}
         />
 
         {inPartial && !submitting ? (
@@ -474,7 +582,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 4,
   },
-  topTitle: { fontFamily: fonts.serif, fontSize: 22, color: colors.primary },
+  topTitle: { ...titleSizes.barTitle, color: colors.primary },
   topSpacer: { width: 44 },
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, gap: 18 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
@@ -540,6 +648,22 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
     textAlign: 'center',
     fontSize: 14,
+  },
+  caption: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted, paddingHorizontal: 4 },
+  pressed: { opacity: 0.85 },
+  coverHint: { fontFamily: fonts.bold, fontSize: 12, color: colors.primary, textDecorationLine: 'underline', marginTop: 4 },
+  cameraBadge: {
+    position: 'absolute',
+    right: -8,
+    bottom: -8,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+    borderWidth: 3,
+    borderColor: colors.tint,
   },
   problem: { fontFamily: fonts.sans, fontSize: 13, color: '#A75A5A', paddingHorizontal: 4 },
   error: { fontFamily: fonts.sans, fontSize: 13, color: '#A75A5A', textAlign: 'center' },
