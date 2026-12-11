@@ -3,6 +3,7 @@
 //   user       -> giris yapmis kullanici (yoksa null)
 //   isLoading  -> acilista saklanan oturum okunurken true
 //   signIn / signUp / signOut
+//   updateSession -> hesap bilgisi degisince (kullanici adi, e-posta) backend'in verdigi yeni oturumu kaydeder
 //
 // Token'i api/client.ts'e verir ve token ile yapilan bir istek 401 alirsa (sure dolmus)
 // otomatik cikis yapar; korumali rota (app/_layout.tsx) kullaniciyi giris ekranina doner.
@@ -21,6 +22,7 @@ type AuthContextValue = {
   signIn: (request: LoginRequest) => Promise<void>;
   signUp: (request: RegisterRequest) => Promise<void>;
   signOut: () => Promise<void>;
+  updateSession: (session: AuthResponse) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -82,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, isLoading, signIn, signUp, signOut, updateSession: startSession }}>
       {children}
     </AuthContext.Provider>
   );

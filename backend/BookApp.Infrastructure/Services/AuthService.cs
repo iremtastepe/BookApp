@@ -2,11 +2,6 @@ using BookApp.Application.DTOs.Auth;
 using BookApp.Application.Interfaces;
 using BookApp.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Configuration;
-using Microsoft.IdentityModel.Tokens;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
 
 using BookApp.Domain.Exceptions;
 
@@ -14,13 +9,16 @@ namespace BookApp.Infrastructure.Services;
 
 public class AuthService : IAuthService
 {
-    private readonly UserManager<User> _userManager;
-    private readonly IConfiguration _config;
+    // Hesap yoksa da sifre yanlissa da ayni mesaj: hangi e-postanin kayitli oldugu disari sizmasin.
+    private const string InvalidLoginMessage = "E-posta veya şifre hatalı. Hesabın yoksa aşağıdan kayıt olabilirsin.";
 
-    public AuthService(UserManager<User> userManager, IConfiguration config)
+    private readonly UserManager<User> _userManager;
+    private readonly JwtTokenFactory _tokens;
+
+    public AuthService(UserManager<User> userManager, JwtTokenFactory tokens)
     {
         _userManager = userManager;
-        _config = config;
+        _tokens = tokens;
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
@@ -40,65 +38,21 @@ public class AuthService : IAuthService
 
         var result = await _userManager.CreateAsync(user, request.Password);
         if (!result.Succeeded)
-            throw new AuthException(string.Join(", ", result.Errors.Select(e => e.Description)));
+            throw new AuthException(IdentityErrorMessages.ToMessage(result));
 
-        var token = await GenerateTokenAsync(user);
-
-        return new AuthResponse
-        {
-            UserId = user.Id,
-            Username = user.UserName!,
-            Email = user.Email!,
-            Token = token
-        };
+        return await _tokens.CreateSessionAsync(user);
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
         var user = await _userManager.FindByEmailAsync(request.Email);
         if (user == null)
-            throw new AuthException("Email veya şifre hatalı.");
+            throw new AuthException(InvalidLoginMessage);
 
-        var isPasswordValid = await _userManager.CheckPasswordAsync(user, request.Password);
+        var isPasswordValid = await PasswordGuard.CheckAsync(_userManager, user, request.Password);
         if (!isPasswordValid)
-            throw new AuthException("Email veya şifre hatalı.");
+            throw new AuthException(InvalidLoginMessage);
 
-        var token = await GenerateTokenAsync(user);
-
-        return new AuthResponse
-        {
-            UserId = user.Id,
-            Username = user.UserName!,
-            Email = user.Email!,
-            Token = token
-        };
-    }
-
-    private async Task<string> GenerateTokenAsync(User user)
-    {
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(ClaimTypes.Name, user.UserName!),
-            new(ClaimTypes.Email, user.Email!)
-        };
-
-        var roles = await _userManager.GetRolesAsync(user);
-        foreach (var role in roles)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, role));
-        }
-
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
-        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-        var token = new JwtSecurityToken(
-            issuer: _config["Jwt:Issuer"],
-            audience: _config["Jwt:Audience"],
-            claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(double.Parse(_config["Jwt:ExpireMinutes"]!)),
-            signingCredentials: creds);
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        return await _tokens.CreateSessionAsync(user);
     }
 }

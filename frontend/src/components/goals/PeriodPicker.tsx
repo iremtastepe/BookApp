@@ -18,10 +18,11 @@ type Props = {
   minYear: number;
   max: YearMonth; // secilebilen en son yil / ay
   compact?: boolean; // kart basligindaki kucuk dugme
+  filled?: boolean; // ana renkle dolu dugme (Istatistikler'deki "Okuma Analizlerim" basligi)
   onChange: (value: YearMonth) => void;
 };
 
-export function PeriodPicker({ mode, value, minYear, max, compact = false, onChange }: Props) {
+export function PeriodPicker({ mode, value, minYear, max, compact = false, filled = false, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const [draftYear, setDraftYear] = useState(value.year);
 
@@ -44,11 +45,15 @@ export function PeriodPicker({ mode, value, minYear, max, compact = false, onCha
         onPress={show}
         accessibilityRole="button"
         accessibilityLabel={`${label}, değiştirmek için dokun`}
-        style={({ pressed }) => [compact ? styles.buttonCompact : styles.button, pressed && styles.pressed]}>
-        <Text style={compact ? styles.buttonTextCompact : styles.buttonText} numberOfLines={1}>
+        style={({ pressed }) => [compact ? styles.buttonCompact : styles.button, filled && styles.buttonFilled, pressed && styles.pressed]}>
+        <Text style={[compact ? styles.buttonTextCompact : styles.buttonText, filled && styles.buttonTextFilled]} numberOfLines={1}>
           {label}
         </Text>
-        <SymbolView name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }} size={compact ? 13 : 16} tintColor={colors.text} />
+        <SymbolView
+          name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }}
+          size={compact ? 13 : 16}
+          tintColor={filled ? palette.paper : colors.text}
+        />
       </Pressable>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
@@ -147,6 +152,8 @@ const styles = StyleSheet.create({
     backgroundColor: palette.cream,
   },
   buttonTextCompact: { fontFamily: fonts.sans, fontSize: 14, color: colors.text },
+  buttonFilled: { backgroundColor: colors.primary, borderColor: colors.primary },
+  buttonTextFilled: { color: palette.paper },
 
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(40,16,24,0.45)' },
   backdropTouch: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },

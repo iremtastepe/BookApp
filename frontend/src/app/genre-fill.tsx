@@ -25,7 +25,7 @@ export default function GenreFillScreen() {
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/statistics'));
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace({ pathname: '/progress', params: { tab: 'stats' } }));
 
   const books = list.data?.items ?? [];
   const remaining = books.filter((b) => !done.includes(b.id));

@@ -1,10 +1,14 @@
 // Istatistikler ekraninin API cagrilari ve kucuk hesaplari.
 
 import { api } from './client';
-import { MonthlyStatisticsDto, RatingBucketDto } from './types';
+import { MonthlyStatisticsDto, OverviewStatisticsDto, RatingBucketDto } from './types';
 
 export { fetchOverview } from './home';
 export { fetchYearly } from './goals';
+
+// Secilen yilin ozeti: durumlar o yil eklenenler, okuma bilgileri o yil bitirilenler.
+export const fetchYearOverview = (year: number) =>
+  api.get<OverviewStatisticsDto>(`/api/Statistics/overview?year=${year}`);
 
 export const fetchMonthlyStats = (year: number, month: number) =>
   api.get<MonthlyStatisticsDto>(`/api/Statistics/monthly?year=${year}&month=${month}`);

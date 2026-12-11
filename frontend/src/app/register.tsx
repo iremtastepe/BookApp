@@ -20,6 +20,7 @@ import { AppInput } from '../components/AppInput';
 import { BrandHeader } from '../components/BrandHeader';
 import { BackButton } from '../components/BackButton';
 import { PasswordStrength } from '../components/PasswordStrength';
+import { usernameProblem } from '../auth/username';
 import { colors, fonts } from '../theme/colors';
 
 export default function RegisterScreen() {
@@ -73,14 +74,11 @@ export default function RegisterScreen() {
       return;
     }
 
-    // Backend (ASP.NET Identity) kuralları: en az 3 karakter; yalnızca
-    // İngilizce harf, rakam ve - . _ @ + karakterleri (Türkçe harf ve boşluk kabul edilmez).
+    // Backend (ASP.NET Identity) ile ayni kurallar: auth/username.ts
     const name = username.trim();
-    if (name.length < 3 || !/^[A-Za-z0-9\-._@+]+$/.test(name)) {
-      Alert.alert(
-        'Geçersiz kullanıcı adı',
-        'Kullanıcı adı en az 3 karakter olmalı; yalnızca İngilizce harf, rakam ve - . _ @ + karakterlerini içerebilir (boşluk ve Türkçe harf olmaz).'
-      );
+    const nameProblem = usernameProblem(name);
+    if (nameProblem) {
+      Alert.alert('Geçersiz kullanıcı adı', nameProblem);
       return;
     }
 

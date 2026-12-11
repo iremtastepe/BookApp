@@ -8,7 +8,7 @@ const tabs: { name: string; title: string; icon: SymbolViewProps['name'] }[] = [
   { name: 'home', title: 'Ana Sayfa', icon: { ios: 'house.fill', android: 'home', web: 'home' } },
   { name: 'library', title: 'Kitaplığım', icon: { ios: 'books.vertical', android: 'library_books', web: 'library_books' } },
   { name: 'explore', title: 'Keşfet', icon: { ios: 'magnifyingglass', android: 'search', web: 'search' } },
-  { name: 'goals', title: 'Hedefler', icon: { ios: 'target', android: 'track_changes', web: 'track_changes' } },
+  { name: 'progress', title: 'İlerlemen', icon: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' } },
   { name: 'profile', title: 'Profil', icon: { ios: 'person', android: 'person', web: 'person' } },
 ];
 

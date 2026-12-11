@@ -111,6 +111,7 @@ export default function LibraryScreen() {
 
   const openAdd = () => router.push('/add-book');
   const openScan = () => router.push('/scan-isbn');
+  const openArchive = () => router.push('/archive');
 
   function clearFilters() {
     setQuery('');
@@ -143,6 +144,7 @@ export default function LibraryScreen() {
           onWoodThemeChange={changeWoodTheme}
           onAdd={openAdd}
           onScan={openScan}
+          onArchive={openArchive}
         />
 
         {mode === null ? (

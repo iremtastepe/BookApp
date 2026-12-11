@@ -1,7 +1,6 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { ReactNode, useCallback, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError } from '../../api/ApiError';
 import { fetchOverview } from '../../api/home';
@@ -12,11 +11,10 @@ import { countIn, GoalOverview, monthIndex, YearMonth } from '../../components/g
 import { GoalYearly } from '../../components/goals/GoalYearly';
 import { GoalTabs } from '../../components/goals/parts';
 import { colors, fonts } from '../../theme/colors';
-import { titleSizes } from '../../theme/tokens';
 
 type Tab = 'overview' | 'monthly' | 'yearly';
 const tabs: { key: Tab; label: string }[] = [
-  { key: 'overview', label: 'Genel Bakış' },
+  { key: 'overview', label: 'Özet' },
   { key: 'monthly', label: 'Aylık Hedef' },
   { key: 'yearly', label: 'Yıllık Hedef' },
 ];
@@ -24,11 +22,13 @@ const tabs: { key: Tab; label: string }[] = [
 const MIN_INDEX = MIN_GOAL_YEAR * 12;
 const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Veriler yüklenemedi.');
 
-// Hedeflerim: Genel Bakış (yillik hedef, sayilar, aylik grafik), Aylık Hedef (secilen ay ve o ay bitenler) ve
-// Yıllık Hedef (secilen yil, hedefi duzenleme, 12 aylik grafik). Aylik hedef yillik hedefin 12'de biridir.
-// Baska ekrandan hedef karti acik gelmek icin: /goals?edit=<zaman>
-export default function GoalsScreen() {
-  const params = useLocalSearchParams<{ edit?: string }>();
+// Hedefler (İlerlemen > Hedefler): Özet (yillik hedef, sayilar, aylik grafik), Aylık Hedef (secilen ay ve o ay
+// bitenler) ve Yıllık Hedef (secilen yil, hedefi duzenleme, 12 aylik grafik). Aylik hedef yillik hedefin 12'de biridir.
+// header: ustteki İlerlemen basligi ve sekmeleri (sayfayla birlikte kayar).
+// edit: her yeni degerde Yıllık Hedef sekmesi hedef karti acik gelir (Ana Sayfa'daki "Hedefi Düzenle":
+// /progress?tab=goals&edit=<zaman>).
+export function GoalsPage({ header, edit }: { header: ReactNode; edit?: string }) {
+  const params = { edit };
   const today = new Date();
   const now: YearMonth = { year: today.getFullYear(), month: today.getMonth() + 1 };
 
@@ -142,73 +142,68 @@ export default function GoalsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />}>
-        <Text style={styles.title}>Hedeflerim</Text>
-        <GoalTabs tabs={tabs} value={tab} onChange={selectTab} />
+    <ScrollView
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />}>
+      {header}
+      <GoalTabs tabs={tabs} value={tab} onChange={selectTab} />
 
-        {error !== null ? (
-          <Pressable onPress={handleRefresh} accessibilityRole="button" style={styles.errorBox}>
-            <Text style={styles.errorText}>{error}</Text>
-            <Text style={styles.retry}>Tekrar dene →</Text>
-          </Pressable>
-        ) : null}
+      {error !== null ? (
+        <Pressable onPress={handleRefresh} accessibilityRole="button" style={styles.errorBox}>
+          <Text style={styles.errorText}>{error}</Text>
+          <Text style={styles.retry}>Tekrar dene →</Text>
+        </Pressable>
+      ) : null}
 
-        {tab === 'overview' ? (
-          <GoalOverview
-            goals={goals}
-            overview={overview}
-            yearly={yearly}
-            month={month}
-            now={now}
-            minIndex={MIN_INDEX}
-            onMonth={selectMonth}
-            onOpenYearly={() => openGoalEditor(now.year)}
-            onSaved={handleSaved}
-          />
-        ) : null}
+      {tab === 'overview' ? (
+        <GoalOverview
+          goals={goals}
+          overview={overview}
+          yearly={yearly}
+          month={month}
+          now={now}
+          minIndex={MIN_INDEX}
+          onMonth={selectMonth}
+          onOpenYearly={() => openGoalEditor(now.year)}
+          onSaved={handleSaved}
+        />
+      ) : null}
 
-        {tab === 'monthly' ? (
-          <GoalMonthly
-            month={month}
-            now={now}
-            minIndex={MIN_INDEX}
-            annualTarget={goals[month.year]?.targetBooks ?? null}
-            count={countIn(yearly, month)}
-            books={books}
-            error={monthError}
-            onRetry={() => void loadMonthBooks(month)}
-            onMonth={selectMonth}
-            onOpenBook={(id) => router.push({ pathname: '/library-book', params: { id: String(id) } })}
-            onSetGoal={() => openGoalEditor(month.year)}
-          />
-        ) : null}
+      {tab === 'monthly' ? (
+        <GoalMonthly
+          month={month}
+          now={now}
+          minIndex={MIN_INDEX}
+          annualTarget={goals[month.year]?.targetBooks ?? null}
+          count={countIn(yearly, month)}
+          books={books}
+          error={monthError}
+          onRetry={() => void loadMonthBooks(month)}
+          onMonth={selectMonth}
+          onOpenBook={(id) => router.push({ pathname: '/library-book', params: { id: String(id) } })}
+          onSetGoal={() => openGoalEditor(month.year)}
+        />
+      ) : null}
 
-        {tab === 'yearly' ? (
-          <GoalYearly
-            year={year}
-            now={now}
-            goal={goals[year] ?? null}
-            yearly={yearly[year] ?? null}
-            onYear={selectYear}
-            onSaved={handleSaved}
-            editorOpen={editingYear === year}
-            onEditor={(open) => setEditingYear(open ? year : null)}
-          />
-        ) : null}
-      </ScrollView>
-
-    </SafeAreaView>
+      {tab === 'yearly' ? (
+        <GoalYearly
+          year={year}
+          now={now}
+          goal={goals[year] ?? null}
+          yearly={yearly[year] ?? null}
+          onYear={selectYear}
+          onSaved={handleSaved}
+          editorOpen={editingYear === year}
+          onEditor={(open) => setEditingYear(open ? year : null)}
+        />
+      ) : null}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
   content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 28, gap: 14 },
-  title: { ...titleSizes.screenTitle, color: colors.primary },
 
   errorBox: {
     flexDirection: 'row',

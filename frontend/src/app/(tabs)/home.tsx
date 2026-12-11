@@ -28,7 +28,7 @@ import { palette, titleSizes, woodTones } from '../../theme/tokens';
 
 type Icon = SymbolViewProps['name'];
 
-const soon = (title: string) => Alert.alert(title, 'Bu özellik yakında.');
+const soon = (title: string, text = 'Bu özellik yakında.') => Alert.alert(title, text);
 
 // Kitapligi belirli bir rafla acar. `at` her dokunusta degisir (kitaplik ekrani secimi yeniden uygular).
 const openLibrary = (status: FilterKey) =>
@@ -36,8 +36,8 @@ const openLibrary = (status: FilterKey) =>
 
 const openBook = (book: UserBookDto) => router.push({ pathname: '/library-book', params: { id: String(book.id) } });
 const addBook = () => router.push('/add-book');
-// Hedefler ekranini hedef penceresi acik olarak acar (`edit` her dokunusta degisir).
-const openGoalEditor = () => router.navigate({ pathname: '/goals', params: { edit: String(Date.now()) } });
+// İlerlemen > Hedefler'i hedef penceresi acik olarak acar (`edit` her dokunusta degisir).
+const openGoalEditor = () => router.navigate({ pathname: '/progress', params: { tab: 'goals', edit: String(Date.now()) } });
 
 const bookIcon: Icon = { ios: 'book', android: 'menu_book', web: 'menu_book' };
 
@@ -69,23 +69,12 @@ const actions: { label: string; icon: Icon; color: string; onPress: () => void }
     color: colors.primary,
     onPress: () => router.push('/scan-isbn'),
   },
+  // Odaklan: simdilik yalnizca gorsel (gercek odak zamanlayicisi yok).
   {
-    label: 'Keşfet',
-    icon: { ios: 'magnifyingglass', android: 'search', web: 'search' },
-    color: colors.primary,
-    onPress: () => router.navigate('/explore'),
-  },
-  {
-    label: 'İstatistikler',
-    icon: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' },
+    label: 'Odaklan',
+    icon: { ios: 'timer', android: 'timer', web: 'timer' },
     color: colors.secondary,
-    onPress: () => router.push('/statistics'),
-  },
-  {
-    label: 'Arşiv',
-    icon: { ios: 'archivebox', android: 'inventory_2', web: 'inventory_2' },
-    color: colors.primary,
-    onPress: () => router.push('/archive'),
+    onPress: () => soon('Odaklan', 'Odaklanma zamanlayıcısı yakında geliyor.'),
   },
 ];
 
@@ -225,8 +214,9 @@ export default function HomeScreen() {
           {finished.error !== null ? <SectionError message={finished.error} onRetry={finished.reload} /> : null}
         </View>
 
-        {/* Kisayollar */}
-        <View style={styles.row}>
+        {/* Hizli islemler */}
+        <Text style={styles.quickTitle}>Hızlı İşlemler</Text>
+        <View style={[styles.row, styles.quickRow]}>
           {actions.map((a) => (
             <Pressable key={a.label} style={({ pressed }) => [styles.tile, pressed && styles.pressed]} onPress={a.onPress} accessibilityRole="button">
               <SymbolView name={a.icon} size={28} tintColor={a.color} />
@@ -400,6 +390,8 @@ const styles = StyleSheet.create({
     ...shadow,
   },
   tileText: { fontFamily: fonts.sans, fontSize: 12, color: colors.text },
+  quickTitle: { ...titleSizes.cardTitle, color: colors.primary, marginBottom: -4 },
+  quickRow: { marginTop: 0 },
 
   errorBox: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   errorText: { flex: 1, fontFamily: fonts.sans, fontSize: 12, color: '#A75A5A' },

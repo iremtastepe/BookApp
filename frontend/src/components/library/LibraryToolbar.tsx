@@ -35,6 +35,8 @@ type Props = {
   onSortChange: (sort: SortKey) => void;
   area: LibraryArea;
   onAreaChange: (area: LibraryArea) => void;
+  /** Arsiv ekranini acar. */
+  onArchive: () => void;
   woodTheme: WoodTheme;
   onWoodThemeChange: (id: WoodThemeId) => void;
   onAdd: () => void;
@@ -114,37 +116,48 @@ export function LibraryToolbar(props: Props) {
         </View>
       ) : null}
 
-      <View style={styles.search}>
-        <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} size={17} tintColor={palette.inkMuted} />
-        <TextInput
-          style={styles.input}
-          placeholder="Kitap veya yazar ara"
-          placeholderTextColor={palette.inkMuted}
-          accessibilityLabel="Kitaplığında ara"
-          value={props.query}
-          onChangeText={props.onQueryChange}
-          returnKeyType="search"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        {props.query !== '' ? (
-          <Pressable onPress={() => props.onQueryChange('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Aramayı temizle">
-            <SymbolView name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }} size={16} tintColor={palette.inkMuted} />
-          </Pressable>
-        ) : null}
-        <View style={styles.searchDivider} />
-        <Pressable
-          onPress={() => toggle('sort')}
-          accessibilityRole="button"
-          accessibilityLabel={`Sırala: ${sortLabel}`}
-          accessibilityState={{ expanded: menu === 'sort' }}
-          hitSlop={8}
-          style={styles.iconButton}>
-          <SymbolView
-            name={{ ios: 'arrow.up.arrow.down', android: 'swap_vert', web: 'swap_vert' }}
-            size={17}
-            tintColor={menu === 'sort' ? palette.bordeaux : woodTones.walnut}
+      <View style={styles.searchRow}>
+        <View style={styles.search}>
+          <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} size={17} tintColor={palette.inkMuted} />
+          <TextInput
+            style={styles.input}
+            placeholder="Kitap veya yazar ara"
+            placeholderTextColor={palette.inkMuted}
+            accessibilityLabel="Kitaplığında ara"
+            value={props.query}
+            onChangeText={props.onQueryChange}
+            returnKeyType="search"
+            autoCapitalize="none"
+            autoCorrect={false}
           />
+          {props.query !== '' ? (
+            <Pressable onPress={() => props.onQueryChange('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Aramayı temizle">
+              <SymbolView name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }} size={16} tintColor={palette.inkMuted} />
+            </Pressable>
+          ) : null}
+          <View style={styles.searchDivider} />
+          <Pressable
+            onPress={() => toggle('sort')}
+            accessibilityRole="button"
+            accessibilityLabel={`Sırala: ${sortLabel}`}
+            accessibilityState={{ expanded: menu === 'sort' }}
+            hitSlop={8}
+            style={styles.iconButton}>
+            <SymbolView
+              name={{ ios: 'arrow.up.arrow.down', android: 'swap_vert', web: 'swap_vert' }}
+              size={17}
+              tintColor={menu === 'sort' ? palette.bordeaux : woodTones.walnut}
+            />
+          </Pressable>
+        </View>
+        {/* Arsiv: arama cubugunun yaninda, her zaman gorunur (eskiden Ana Sayfa'daki kisayoldaydi). */}
+        <Pressable
+          onPress={props.onArchive}
+          accessibilityRole="button"
+          accessibilityLabel="Arşivi aç"
+          hitSlop={4}
+          style={styles.archiveButton}>
+          <SymbolView name={{ ios: 'archivebox', android: 'inventory_2', web: 'inventory_2' }} size={18} tintColor={woodTones.walnut} />
         </Pressable>
       </View>
 
@@ -313,7 +326,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: palette.bordeaux,
   },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  archiveButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: palette.paper,
+    borderWidth: 1,
+    borderColor: palette.linen,
+  },
   search: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

@@ -11,7 +11,9 @@ import { NameCountDto, RatedBookDto, RatingBucketDto, ReadingStatus, StatusCount
 import { colors, fonts } from '../../theme/colors';
 import { palette, woodTones } from '../../theme/tokens';
 import { BookCover } from '../BookCover';
+import { BookStack } from '../goals/Illustrations';
 import { Card, CardHeader, Icon } from '../goals/parts';
+import { OpenBook } from './Decor';
 import { Stars } from './Stars';
 
 export const openBook = (userBookId: number) =>
@@ -19,18 +21,37 @@ export const openBook = (userBookId: number) =>
 
 // ---- Ust sayi kartlari ----
 
-export function SummaryTile({ icon, value, label, color }: { icon: Icon; value: string; label: string; color: string }) {
+export function SummaryTile({ icon, value, label }: { icon: Icon; value: string; label: string }) {
   return (
-    <Card style={styles.tile}>
-      <View style={[styles.tileIcon, { backgroundColor: color === colors.secondary ? palette.secondaryTint : palette.primaryTint }]}>
-        <SymbolView name={icon} size={20} tintColor={color} />
-      </View>
-      <Text style={[styles.tileValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+    <View style={styles.tile} accessible accessibilityLabel={`${label}: ${value}`}>
+      <SymbolView name={icon} size={24} tintColor={colors.primary} />
+      <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
       <Text style={styles.tileLabel} numberOfLines={1} adjustsFontSizeToFit>
         {label}
       </Text>
+    </View>
+  );
+}
+
+// ---- Yillik okuma ozeti: secilen yilda bitirilen kitap sayisi ----
+
+export function YearSummary({ year, count, style }: { year: number; count: number; style?: object }) {
+  return (
+    <Card style={style}>
+      <CardHeader icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} title="Yıllık Okuma Özeti" />
+      <View style={styles.yearSummary}>
+        <View style={styles.flex}>
+          <Text style={styles.yearSummaryValue} accessibilityLabel={`${year} yılında ${count} kitap tamamladın`}>
+            {count} <Text style={styles.yearSummaryUnit}>kitap</Text>
+          </Text>
+          <Text style={styles.yearSummaryNote}>
+            {year} yılında{'\n'}tamamladığın kitap sayısı.
+          </Text>
+        </View>
+        <OpenBook width={96} />
+      </View>
     </Card>
   );
 }
@@ -76,13 +97,13 @@ const statusGroups: StatusGroup[] = [
 const openShelf = (status: FilterKey) =>
   router.navigate({ pathname: '/library', params: { status, at: String(Date.now()) } });
 
-export function StatusBreakdown({ counts, total }: { counts: StatusCountDto[]; total: number }) {
+export function StatusBreakdown({ counts, total, style }: { counts: StatusCountDto[]; total: number; style?: object }) {
   const countOf = (status: ReadingStatus) => counts.find((c) => c.status === status)?.count ?? 0;
   const sum = (statuses: ReadingStatus[]) => statuses.reduce<number>((n, s) => n + countOf(s), 0);
   const rows = statusGroups.map((g) => ({ ...g, count: sum(g.statuses), barCount: sum(g.bar) }));
 
   return (
-    <Card>
+    <Card style={style}>
       <CardHeader icon={{ ios: 'books.vertical', android: 'auto_stories', web: 'auto_stories' }} title="Kitaplığımın Durumu" />
       {total === 0 ? (
         <Text style={styles.empty}>Kitaplığın boş. Kitap ekledikçe dağılımı burada göreceksin.</Text>
@@ -125,7 +146,9 @@ export function TopNames({
   empty,
   footnote,
   action,
+  style,
 }: {
+  style?: object;
   icon: Icon;
   title: string;
   items: NameCountDto[];
@@ -135,7 +158,7 @@ export function TopNames({
 }) {
   const max = items.length > 0 ? items[0].count : 0;
   return (
-    <Card>
+    <Card style={style}>
       <CardHeader icon={icon} title={title} />
       {items.length === 0 ? (
         <Text style={styles.empty}>{empty}</Text>
@@ -177,9 +200,9 @@ export function TopNames({
 
 // ---- En yuksek puanli kitaplar: kapak, ad, yazar, yildiz ----
 
-export function TopRatedBooks({ books }: { books: RatedBookDto[] }) {
+export function TopRatedBooks({ books, style }: { books: RatedBookDto[]; style?: object }) {
   return (
-    <Card>
+    <Card style={style}>
       <CardHeader icon={{ ios: 'star', android: 'star', web: 'star' }} title="En Sevdiğim Kitaplar" />
       {books.length === 0 ? (
         <Text style={styles.empty}>Okuduğun kitaplara puan verdikçe en sevdiklerin burada sıralanacak.</Text>
@@ -194,7 +217,7 @@ export function TopRatedBooks({ books }: { books: RatedBookDto[] }) {
               style={({ pressed }) => [styles.bookRow, pressed && styles.pressed]}>
               <Text style={styles.bookRank}>{i + 1}</Text>
               <View style={styles.coverShadow}>
-                <BookCover title={book.title} uri={book.coverImageUrl} width={44} height={66} radius={3} fontSize={8} />
+                <BookCover title={book.title} uri={book.coverImageUrl} width={40} height={60} radius={3} fontSize={7} />
               </View>
               <View style={styles.flex}>
                 <Text style={styles.bookTitle} numberOfLines={2}>
@@ -220,15 +243,21 @@ export function TopRatedBooks({ books }: { books: RatedBookDto[] }) {
 
 const CHART_HEIGHT = 96;
 
-export function RatingDistribution({ buckets, average, rated }: { buckets: RatingBucketDto[]; average: number | null; rated: number }) {
+export function RatingDistribution({
+  buckets,
+  average,
+  rated,
+  style,
+}: {
+  buckets: RatingBucketDto[];
+  average: number | null;
+  rated: number;
+  style?: object;
+}) {
   const max = Math.max(1, ...buckets.map((b) => b.count));
   return (
-    <Card>
-      <CardHeader
-        icon={{ ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' }}
-        title="Puan Dağılımı"
-        right={average !== null ? <Text style={styles.headerNote}>{rated} puanlı kitap</Text> : null}
-      />
+    <Card style={style}>
+      <CardHeader icon={{ ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' }} title="Puan Dağılımı" />
       {average === null ? (
         <Text style={styles.empty}>Henüz puan verdiğin bir kitap yok.</Text>
       ) : (
@@ -238,6 +267,7 @@ export function RatingDistribution({ buckets, average, rated }: { buckets: Ratin
             <View style={styles.averageInfo}>
               <Stars rating={Math.round(average * 2) / 2} size={16} />
               <Text style={styles.averageLabel}>Ortalama puanın</Text>
+              <Text style={styles.averageNote}>{rated} puanlı kitap</Text>
             </View>
           </View>
           <View style={styles.chart}>
@@ -265,8 +295,19 @@ export function RatingDistribution({ buckets, average, rated }: { buckets: Ratin
 
 // ---- Yillara gore okunan kitaplar: yatay cubuklar, en yeni yil ustte ----
 
-export function YearsCard({ yearly }: { yearly: YearlyStatisticsDto }) {
-  const years = [...yearly.years].sort((a, b) => b.year - a.year);
+export function YearsCard({ yearly, wide }: { yearly: YearlyStatisticsDto; wide: boolean }) {
+  // En eski okuma yilindan bu yila kadar her yil gosterilir; o yil kitap yoksa 0 yazilir.
+  const counted = yearly.years;
+  const thisYear = new Date().getFullYear();
+  const first = counted.length > 0 ? Math.min(...counted.map((y) => y.year)) : thisYear;
+  const last = Math.max(thisYear, ...counted.map((y) => y.year));
+  const years =
+    counted.length === 0
+      ? []
+      : Array.from({ length: last - first + 1 }, (_, i) => last - i).map((year) => ({
+          year,
+          count: counted.find((y) => y.year === year)?.count ?? 0,
+        }));
   const max = Math.max(1, ...years.map((y) => y.count));
 
   return (
@@ -275,7 +316,8 @@ export function YearsCard({ yearly }: { yearly: YearlyStatisticsDto }) {
       {years.length === 0 ? (
         <Text style={styles.empty}>Bitirme tarihi girilmiş kitabın olunca yıllara göre okuman burada görünecek.</Text>
       ) : (
-        <View style={styles.list}>
+        <View style={styles.yearsBody}>
+        <View style={[styles.list, styles.flex]}>
           {years.map((y) => (
             <View key={y.year} style={styles.yearRow} accessible accessibilityLabel={`${y.year}: ${y.count} kitap`}>
               <Text style={styles.yearLabel}>{y.year}</Text>
@@ -285,6 +327,8 @@ export function YearsCard({ yearly }: { yearly: YearlyStatisticsDto }) {
               <Text style={styles.yearCount}>{y.count}</Text>
             </View>
           ))}
+        </View>
+        {wide ? <BookStack width={104} variant="cup" /> : null}
         </View>
       )}
       {yearly.undatedReadCount > 0 ? (
@@ -302,20 +346,40 @@ const styles = StyleSheet.create({
   footRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   actionButton: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: palette.primaryTint },
   actionText: { fontFamily: fonts.bold, fontSize: 13, color: colors.primary },
-  headerNote: { fontFamily: fonts.sans, fontSize: 12, color: colors.muted },
   list: { gap: 12 },
 
-  tile: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 16 },
-  tileIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
-  tileValue: { fontFamily: fonts.serifBold, fontSize: 28, lineHeight: 32, fontVariant: ['lining-nums'] },
-  tileLabel: { fontFamily: fonts.sans, fontSize: 11, color: colors.muted },
+  tile: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+    borderRadius: 16,
+    backgroundColor: palette.paper,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: '#5A3A35',
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  tileValue: { fontFamily: fonts.serifBold, fontSize: 32, color: colors.primary, fontVariant: ['lining-nums'] },
+  tileLabel: { fontFamily: fonts.sans, fontSize: 12, color: colors.text },
+
+  yearSummary: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  yearSummaryValue: { fontFamily: fonts.serifBold, fontSize: 52, color: colors.primary, fontVariant: ['lining-nums'] },
+  yearSummaryUnit: { fontSize: 36 },
+  yearSummaryNote: { fontFamily: fonts.italic, fontSize: 12, lineHeight: 17, color: colors.muted },
+  yearsBody: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 
   stack: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', gap: 2 },
   legend: { gap: 8 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
-  legendLabel: { flex: 1, fontFamily: fonts.sans, fontSize: 14, color: colors.text },  legendCount: { minWidth: 28, textAlign: 'right', fontFamily: fonts.bold, fontSize: 14, color: colors.text, fontVariant: ['tabular-nums'] },
-  legendPercent: { width: 42, textAlign: 'right', fontFamily: fonts.sans, fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
+  legendLabel: { flex: 1, fontFamily: fonts.sans, fontSize: 13, color: colors.text },
+  legendCount: { minWidth: 24, textAlign: 'right', fontFamily: fonts.bold, fontSize: 13, color: colors.text, fontVariant: ['tabular-nums'] },
+  legendPercent: { width: 38, textAlign: 'right', fontFamily: fonts.sans, fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
 
   rankRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rankBadge: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.cream },
@@ -339,8 +403,9 @@ const styles = StyleSheet.create({
   averageRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   averageValue: { fontFamily: fonts.serifBold, fontSize: 46, lineHeight: 50, color: colors.primary, fontVariant: ['lining-nums'] },
   averageInfo: { gap: 4 },
-  averageLabel: { fontFamily: fonts.sans, fontSize: 13, color: colors.muted },
-  chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
+  averageLabel: { fontFamily: fonts.sans, fontSize: 13, color: colors.text },
+  averageNote: { fontFamily: fonts.sans, fontSize: 11, color: colors.muted },
+  chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
   chartCol: { flex: 1, alignItems: 'center', gap: 4 },
   chartCount: { fontFamily: fonts.bold, fontSize: 11, color: colors.text, minHeight: 14 },
   chartTrack: { height: CHART_HEIGHT, justifyContent: 'flex-end', alignSelf: 'stretch' },

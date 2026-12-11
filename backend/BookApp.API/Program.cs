@@ -32,6 +32,13 @@ builder.Services.AddIdentity<User, IdentityRole<int>>(options =>
     options.Password.RequireDigit = false;
     options.Password.RequireUppercase = false;
     options.Password.RequireNonAlphanumeric = false;
+    // Ust uste 5 hatali sifre denemesinde hesap 5 dakika kilitlenir (sifre tahmin etmeye karsi).
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+    options.Lockout.AllowedForNewUsers = true;
+    // Varsayilan kume Turkce harfleri icermez ("Şule" gibi adlar reddedilirdi).
+    options.User.AllowedUserNameCharacters =
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZçğıöşüÇĞİÖŞÜ0123456789-._@+";
 })
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
@@ -59,6 +66,24 @@ builder.Services.AddAuthentication(options =>
         ValidAudience = builder.Configuration["Jwt:Audience"],
         IssuerSigningKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtKey))
+    };
+
+    // Token'in sahibi hala var mi ve token, sifre/hesap degisikliginden sonra mi alinmis?
+    // Silinmis hesabin veya sifresi degistirilmis hesabin eski token'lari 401 alir.
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var userId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            var stamp = context.Principal?.FindFirstValue(JwtTokenFactory.StampClaim);
+            var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<User>>();
+            var user = userId is null ? null : await users.FindByIdAsync(userId);
+
+            if (user is null || string.IsNullOrEmpty(stamp) || user.SecurityStamp != stamp)
+            {
+                context.Fail("Oturum artık geçerli değil.");
+            }
+        }
     };
 });
 
@@ -144,6 +169,18 @@ builder.Services.AddRateLimiter(options =>
                 AutoReplenishment = true
             }));
 
+    // Sifre isteyen hesap islemleri (e-posta/sifre degistirme, hesap silme): dakikada 5 deneme.
+    options.AddPolicy("AccountSecurity", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: GetRateLimitUserKey(context),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
     // ISBN aramasi: kullanici basina dakikada 20 istek.
     options.AddPolicy("IsbnSearch", context =>
         RateLimitPartition.GetFixedWindowLimiter(
@@ -185,6 +222,8 @@ builder.Services.AddControllers()
 
 // 7) Servis kayitlari
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<JwtTokenFactory>();
+builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IBookRepository, BookRepository>();
 builder.Services.AddScoped<IBookService, BookService>();
 builder.Services.AddScoped<IBookSearchService, BookSearchService>();
